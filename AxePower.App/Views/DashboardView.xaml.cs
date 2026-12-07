@@ -47,6 +47,22 @@ public partial class DashboardView : UserControl
     /// The event isn't handled, so the ComboBox still commits the selection as usual; the
     /// navigation is deferred because it swaps out the view hosting this very dropdown.
     /// </summary>
+    private void LiveTelemetry_Click(object sender, RoutedEventArgs e)
+    {
+        Services.SystemToolLauncher.OpenTaskManagerPerformance();
+    }
+
+    private void DeviceManager_Click(object sender, RoutedEventArgs e)
+    {
+        Services.SystemToolLauncher.OpenDeviceManager();
+    }
+
+    private void BatteryGraph_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Window.GetWindow(this)?.DataContext is MainViewModel main)
+            main.Navigate("Battery");
+    }
+
     private void FeatureItem_Clicked(object sender, MouseButtonEventArgs e)
     {
         if (sender is not ComboBoxItem { DataContext: AppFeatureItem feature }) return;

@@ -403,6 +403,57 @@ public sealed class LanDropSessionLifecycleTests : IDisposable
         Assert.Contains("firewall delete rule name=\"\"AxePower LAN Drop\"\"", uninstall);
     }
 
+    [Fact]
+    public async Task Server_AutoClosesAfter15Minutes_UnlessTransferInProgress_ThenClosesOnCompletion()
+    {
+        var now = new DateTime(2026, 12, 7, 16, 0, 0, DateTimeKind.Utc);
+        var token = new PortalAccessToken();
+        var dir = Path.Combine(Path.GetTempPath(), "AxePower_LanDropAutoClose_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        _tempDirectories.Add(dir);
+
+        var service = new LanDropService(
+            _logService,
+            token,
+            limits: new LanDropSecurityLimits
+            {
+                SessionWatchdogInterval = TimeSpan.FromHours(1),
+                ServerAutoCloseTimeout = TimeSpan.FromMinutes(15)
+            },
+            networkClassifier: _ => Network(NetworkSecurityCategory.Private),
+            addressIsLocal: _ => true,
+            downloadDirectory: dir,
+            utcNow: () => now);
+        _services.Add(service);
+
+        int port = FreePort();
+        Assert.True(await service.StartServerAsync("127.0.0.1", port));
+        Assert.True(service.IsRunning);
+
+        // Before 15 minutes, server stays running
+        now += TimeSpan.FromMinutes(14);
+        service.CheckSessionHealth();
+        Assert.True(service.IsRunning);
+
+        // At 15 minutes with an active transfer, server stays open until transfer finishes
+        service.BeginTransfer();
+        now += TimeSpan.FromMinutes(2);
+        service.CheckSessionHealth();
+        Assert.True(service.IsRunning);
+        Assert.True(service.IsAutoClosePending);
+
+        // Completing the transfer immediately closes the server
+        service.EndTransfer();
+        Assert.False(service.IsRunning);
+        Assert.False(service.IsAutoClosePending);
+
+        // Without an active transfer, reaching 15 minutes closes immediately
+        Assert.True(await service.StartServerAsync("127.0.0.1", FreePort()));
+        now += TimeSpan.FromMinutes(15);
+        service.CheckSessionHealth();
+        Assert.False(service.IsRunning);
+    }
+
     public void Dispose()
     {
         foreach (var service in _services)

@@ -33,6 +33,7 @@ public partial class NowPlayingViewModel : ObservableObject
     private readonly ICoverArtService _covers;
     private readonly SettingsService _settings;
     private readonly MusicDispatcher _dispatcher;
+    private readonly IEchoMusicService? _echoMusic;
 
     private PlayerState _state = PlayerState.Empty;
     private IReadOnlyList<QueueItem>? _shownQueue;
@@ -51,13 +52,15 @@ public partial class NowPlayingViewModel : ObservableObject
         ICoverArtService covers,
         SettingsService settings,
         MusicDispatcher dispatcher,
-        DiscoveryService? discovery = null)
+        DiscoveryService? discovery = null,
+        IEchoMusicService? echoMusic = null)
     {
         _player = player;
         _covers = covers;
         _settings = settings;
         _dispatcher = dispatcher;
         _discovery = discovery;
+        _echoMusic = echoMusic;
 
         _isHeaderPlayerOpen = settings.GetSettings().Music.DashboardPlayerExpanded;
         _allowBoost = settings.GetSettings().Music.AllowVolumeBoost;
@@ -73,8 +76,13 @@ public partial class NowPlayingViewModel : ObservableObject
         if (_discovery is not null)
             _discovery.BusyChanged += (_, busy) => _dispatcher.Post(() => IsDiscoveryBusy = busy);
 
+        if (_echoMusic is not null)
+            _echoMusic.SessionChanged += (_, session) => _dispatcher.Post(() => ApplyEchoSession(session));
+
         SyncDiscovery();
         Apply(_player.State);
+        if (_echoMusic is not null && _echoMusic.CurrentSession.IsActive)
+            ApplyEchoSession(_echoMusic.CurrentSession);
     }
 
     private readonly DiscoveryService? _discovery;
@@ -98,6 +106,7 @@ public partial class NowPlayingViewModel : ObservableObject
 
     // ── Track ───────────────────────────────────────────────────────────────
 
+    [ObservableProperty] private bool _isExternalEchoActive;
     [ObservableProperty] private bool _hasCurrent;
     [ObservableProperty] private string _title = "Nothing playing";
     [ObservableProperty] private string _artist = "Pick a song, or drop files on the Music page";
@@ -189,6 +198,7 @@ public partial class NowPlayingViewModel : ObservableObject
             OnPropertyChanged(nameof(PositionText));
 
             if (_isDraggingSeek) _dragSeekSeconds = value;
+            else if (IsExternalEchoActive && _echoMusic != null) _ = _echoMusic.SeekAsync(TimeSpan.FromSeconds(value));
             else _ = _player.SeekAsync(TimeSpan.FromSeconds(value));
         }
     }
@@ -201,7 +211,8 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         if (!_isDraggingSeek) return;
         _isDraggingSeek = false;
-        _ = _player.SeekAsync(TimeSpan.FromSeconds(_dragSeekSeconds));
+        if (IsExternalEchoActive && _echoMusic != null) _ = _echoMusic.SeekAsync(TimeSpan.FromSeconds(_dragSeekSeconds));
+        else _ = _player.SeekAsync(TimeSpan.FromSeconds(_dragSeekSeconds));
     }
 
     // ── Volume ──────────────────────────────────────────────────────────────
@@ -280,18 +291,33 @@ public partial class NowPlayingViewModel : ObservableObject
     [RelayCommand]
     private async Task PlayPause()
     {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            await _echoMusic.TogglePlayPauseAsync();
+            return;
+        }
         await _player.TogglePlayPauseAsync();
     }
 
     [RelayCommand]
     private async Task Next()
     {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            await _echoMusic.NextAsync();
+            return;
+        }
         await _player.NextAsync();
     }
 
     [RelayCommand]
     private async Task Previous()
     {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            await _echoMusic.PreviousAsync();
+            return;
+        }
         await _player.PreviousAsync();
     }
 
@@ -454,6 +480,15 @@ public partial class NowPlayingViewModel : ObservableObject
         _state = state;
         var current = state.Current;
 
+        if (state.Playing || (current != null && !(_echoMusic?.CurrentSession.IsPlaying ?? false)))
+            IsExternalEchoActive = false;
+        else if (_echoMusic?.CurrentSession.IsActive == true)
+        {
+            ApplyEchoSession(_echoMusic.CurrentSession);
+            UpdateQueue(state);
+            return;
+        }
+
         HasCurrent = current != null;
         IsPlaying = state.Playing;
         IsShuffle = state.Shuffle;
@@ -490,6 +525,58 @@ public partial class NowPlayingViewModel : ObservableObject
         ApplyPosition(state.Position);
         UpdateQueue(state);
         UpdateCover(current);
+    }
+
+    private void ApplyEchoSession(ExternalMediaSessionSnapshot session)
+    {
+        if (_state.Playing) return;
+        if (!session.IsActive)
+        {
+            if (IsExternalEchoActive)
+            {
+                IsExternalEchoActive = false;
+                Apply(_state);
+            }
+            return;
+        }
+
+        _applying = true;
+        try
+        {
+            IsExternalEchoActive = true;
+            HasCurrent = true;
+            IsPlaying = session.IsPlaying;
+            CanNext = session.CanNext;
+            CanPrevious = session.CanPrevious;
+            Title = session.Title;
+            Artist = string.IsNullOrWhiteSpace(session.Artist) ? "Echo Music" : session.Artist;
+            Album = session.Album;
+            ErrorMessage = null;
+            DurationSeconds = Math.Max(0, session.Duration.TotalSeconds);
+            ApplyPosition(session.Position);
+            Cover = DecodeThumbnail(session.ThumbnailBytes);
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    private static ImageSource? DecodeThumbnail(byte[]? bytes)
+    {
+        if (bytes == null || bytes.Length == 0) return null;
+        try
+        {
+            using var ms = new MemoryStream(bytes);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = ms;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch { return null; }
     }
 
     private void ApplyPosition(TimeSpan position)

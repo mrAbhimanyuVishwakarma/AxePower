@@ -194,10 +194,10 @@
                                 <Button Grid.Column="2" Style="{DynamicResource SecondaryButtonStyle}"
                                         Command="{Binding OptimizeRamNowCommand}"
                                         Padding="14,8" FontSize="12.5" VerticalAlignment="Center"
-                                        ToolTip="Purge Windows standby RAM cache to free memory for games">
+                                        ToolTip="Clear Windows standby RAM cache to free memory for games">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE777;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Purge RAM" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Clean RAM" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>

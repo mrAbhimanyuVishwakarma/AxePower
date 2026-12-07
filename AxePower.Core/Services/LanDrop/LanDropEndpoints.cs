@@ -20,6 +20,8 @@ internal interface ILanDropHost
     string PortalUrl { get; }
     void FileReceived(LanDropFileItem item);
     void TextReceived(LanDropTextMessage message);
+    void BeginTransfer() { }
+    void EndTransfer() { }
 }
 
 /// <summary>
@@ -93,9 +95,17 @@ internal sealed class LanDropEndpoints
             return;
         }
 
-        await LanDropHttp.WriteAttachmentHeadAsync(stream, item.FileName, new FileInfo(item.FilePath).Length, ct);
-        await LanDropStorage.CopyToAsync(item, stream, ct);
-        _log.LogInfo($"[LanDrop] Completed download stream for a {LanDropLogText.Kind(item.FileName)} file.");
+        _host.BeginTransfer();
+        try
+        {
+            await LanDropHttp.WriteAttachmentHeadAsync(stream, item.FileName, new FileInfo(item.FilePath).Length, ct);
+            await LanDropStorage.CopyToAsync(item, stream, ct);
+            _log.LogInfo($"[LanDrop] Completed download stream for a {LanDropLogText.Kind(item.FileName)} file.");
+        }
+        finally
+        {
+            _host.EndTransfer();
+        }
     }
 
     /// <summary>POST /api/remote — a media key or lock, from a short text body.</summary>
@@ -159,6 +169,7 @@ internal sealed class LanDropEndpoints
 
         await using var body = new PrefixStream(request.InitialBody, stream);
         bool multipart = contentType.Contains("multipart/form-data", StringComparison.OrdinalIgnoreCase);
+        _host.BeginTransfer();
         try
         {
             if (multipart)
@@ -193,6 +204,8 @@ internal sealed class LanDropEndpoints
                 _host.FileReceived(item);
                 _log.LogInfo($"[LanDrop] Received an uploaded {LanDropLogText.Kind(item.FileName)} binary ({item.FormattedSize}).");
             }
+
+            await LanDropHttp.SendJsonAsync(stream, 200, "OK", Success);
         }
         catch (SecurityException sex)
         {
@@ -216,8 +229,10 @@ internal sealed class LanDropEndpoints
                 $"{{\"success\":false,\"error\":\"{ioEx.Message}\"}}");
             return;
         }
-
-        await LanDropHttp.SendJsonAsync(stream, 200, "OK", Success);
+        finally
+        {
+            _host.EndTransfer();
+        }
     }
 
     private static Task SendUnsafeNameAsync(Stream stream) =>

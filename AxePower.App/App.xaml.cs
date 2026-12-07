@@ -418,6 +418,7 @@ public partial class App : Application
         services.AddSingleton<MusicRemote>();
         services.AddSingleton<PortalAccessToken>();
         services.AddSingleton<IMusicPlayerService, MusicPlayerService>();
+        services.AddSingleton<IEchoMusicService, EchoMusicService>();
         services.AddSingleton<IPlayerIntegration, SmtcIntegration>();
         services.AddSingleton<RecentlyPlayedService>();
         services.AddSingleton<IPlayerIntegration>(sp => sp.GetRequiredService<RecentlyPlayedService>());
@@ -730,6 +731,7 @@ public partial class App : Application
             Services.GetRequiredService<DiscoveryService>().Start();
             Services.GetRequiredService<MusicRemote>().Start();
             Services.GetRequiredService<AmbientWindowService>().Start();
+            _ = Services.GetRequiredService<IEchoMusicService>().InitializeAsync();
         }
         catch (Exception ex)
         {

@@ -45,6 +45,8 @@ public partial class MusicViewModel : ObservableObject
     private readonly ICoverArtService? _covers;
     private readonly RecentlyPlayedService? _recent;
     private readonly RecentSearchesService? _searches;
+    private readonly IEchoMusicService? _echoMusic;
+    private readonly NotificationService? _notifications;
     private bool _applyingAmbientSettings;
 
     /// <summary>Cancels a search that a newer one has replaced.</summary>
@@ -59,7 +61,9 @@ public partial class MusicViewModel : ObservableObject
         AmbientModeViewModel? ambient = null,
         ICoverArtService? covers = null,
         RecentlyPlayedService? recent = null,
-        RecentSearchesService? searches = null)
+        RecentSearchesService? searches = null,
+        IEchoMusicService? echoMusic = null,
+        NotificationService? notifications = null)
     {
         NowPlaying = nowPlaying;
         var services = (Application.Current as App)?.Services;
@@ -69,6 +73,8 @@ public partial class MusicViewModel : ObservableObject
         _covers = covers ?? services?.GetService<ICoverArtService>();
         _recent = recent ?? services?.GetService<RecentlyPlayedService>();
         _searches = searches ?? services?.GetService<RecentSearchesService>();
+        _echoMusic = echoMusic ?? services?.GetService<IEchoMusicService>();
+        _notifications = notifications ?? services?.GetService<NotificationService>();
         Sources = services?.GetService<SourcesViewModel>();
         Shortcuts = services?.GetService<ShortcutsViewModel>();
         Lyrics = lyrics ?? services?.GetService<LyricsViewModel>();
@@ -134,6 +140,25 @@ public partial class MusicViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleQueue() => IsQueueOpen = !IsQueueOpen;
+
+    [RelayCommand]
+    private void OpenEchoMusic()
+    {
+        if (_echoMusic == null) return;
+        var outcome = _echoMusic.OpenOrDownload();
+        switch (outcome)
+        {
+            case EchoMusicLaunchOutcome.FocusedRunning:
+                _notifications?.Show("Focused Echo Music Desktop.");
+                break;
+            case EchoMusicLaunchOutcome.LaunchedInstalled:
+                _notifications?.Show("Launched Echo Music Desktop.");
+                break;
+            case EchoMusicLaunchOutcome.OpenedDownloadPage:
+                _notifications?.Show("Echo Music Desktop was not found — opened GitHub releases to download it.");
+                break;
+        }
+    }
 
     // ── Right Panel Tab Selector (Queued vs Songs) ─────────────────────────
 
