@@ -53,15 +53,35 @@ public partial class PowerTimerViewModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InputError))]
-    private string _hoursText = "0";
+    [NotifyPropertyChangedFor(nameof(InputError), nameof(ActivePreset))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    private string _hoursText = "00";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InputError))]
+    [NotifyPropertyChangedFor(nameof(InputError), nameof(ActivePreset))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     private string _minutesText = "30";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InputError), nameof(ActivePreset))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    private string _secondsText = "00";
 
     /// <summary>Why Start is refused, or null when the typed time is usable.</summary>
     public string? InputError => TryReadDelay(out _, out string? error) ? null : error;
+
+    /// <summary>Preset minute tag ("10", "15", "30", "60", "120") matching the current inputs, or null.</summary>
+    public string? ActivePreset => TryReadDelay(out var delay, out _) && delay.Seconds == 0
+        ? ((int)delay.TotalMinutes) switch
+        {
+            10 => "10",
+            15 => "15",
+            30 => "30",
+            60 => "60",
+            120 => "120",
+            _ => null
+        }
+        : null;
 
     [ObservableProperty]
     private bool _isFlyoutOpen;
@@ -73,11 +93,63 @@ public partial class PowerTimerViewModel : ObservableObject, IDisposable
     private void Preset(string? minutes)
     {
         if (!int.TryParse(minutes, out int total)) return;
-        HoursText = (total / 60).ToString();
-        MinutesText = (total % 60).ToString();
+        HoursText = $"{total / 60:00}";
+        MinutesText = $"{total % 60:00}";
+        SecondsText = "00";
     }
 
-    [RelayCommand]
+    [RelayCommand] private void DecrementHours() => StepHours(-1);
+    [RelayCommand] private void IncrementHours() => StepHours(1);
+    [RelayCommand] private void DecrementMinutes() => StepMinutes(-1);
+    [RelayCommand] private void IncrementMinutes() => StepMinutes(1);
+    [RelayCommand] private void DecrementSeconds() => StepSeconds(-1);
+    [RelayCommand] private void IncrementSeconds() => StepSeconds(1);
+
+    private void StepHours(int delta)
+    {
+        int current = TryParsePart(HoursText, out int h) ? h : 0;
+        int next = Math.Clamp(current + delta, 0, 24);
+        HoursText = $"{next:00}";
+        if (next == 24)
+        {
+            MinutesText = "00";
+            SecondsText = "00";
+        }
+    }
+
+    private void StepMinutes(int delta)
+    {
+        int current = TryParsePart(MinutesText, out int m) ? Math.Clamp(m, 0, 59) : 0;
+        int next = (current + delta + 60) % 60;
+        MinutesText = $"{next:00}";
+    }
+
+    private void StepSeconds(int delta)
+    {
+        int current = TryParsePart(SecondsText, out int s) ? Math.Clamp(s, 0, 59) : 0;
+        int next = (current + delta + 60) % 60;
+        SecondsText = $"{next:00}";
+    }
+
+    /// <summary>Pads empty or single-digit fields to two digits when focus leaves an input box.</summary>
+    public void NormalizeInputs()
+    {
+        HoursText = FormatInputBox(HoursText);
+        MinutesText = FormatInputBox(MinutesText);
+        SecondsText = FormatInputBox(SecondsText);
+    }
+
+    private static string FormatInputBox(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "00";
+        return int.TryParse(text.Trim(), out int value) && value is >= 0 and < 10
+            ? $"{value:00}"
+            : text.Trim();
+    }
+
+    private bool CanStart() => TryReadDelay(out _, out _);
+
+    [RelayCommand(CanExecute = nameof(CanStart))]
     private void Start()
     {
         if (!TryReadDelay(out var delay, out _)) return;
@@ -91,24 +163,30 @@ public partial class PowerTimerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void AddTenMinutes() => _timer.Extend(TimeSpan.FromMinutes(10));
 
-    /// <summary>Hours and minutes as typed: whole numbers, 1 minute to 24 hours in total.</summary>
+    private static bool TryParsePart(string? text, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        return int.TryParse(text.Trim(), out value) && value >= 0;
+    }
+
+    /// <summary>Hours, minutes and seconds as typed: whole numbers, 1 second to 24 hours in total.</summary>
     private bool TryReadDelay(out TimeSpan delay, out string? error)
     {
         delay = TimeSpan.Zero;
         error = null;
-        int hours = 0, minutes = 0;
-        if ((!string.IsNullOrWhiteSpace(HoursText) && !int.TryParse(HoursText.Trim(), out hours))
-            || (!string.IsNullOrWhiteSpace(MinutesText) && !int.TryParse(MinutesText.Trim(), out minutes))
-            || hours < 0 || minutes < 0)
+        if (!TryParsePart(HoursText, out int hours)
+            || !TryParsePart(MinutesText, out int minutes)
+            || !TryParsePart(SecondsText, out int seconds))
         {
-            error = "Type whole numbers of hours and minutes.";
+            error = "Type whole numbers of hours, minutes and seconds.";
             return false;
         }
 
-        var total = TimeSpan.FromHours(hours) + TimeSpan.FromMinutes(minutes);
+        var total = TimeSpan.FromHours(hours) + TimeSpan.FromMinutes(minutes) + TimeSpan.FromSeconds(seconds);
         if (total < PowerTimerService.Shortest)
         {
-            error = "Set at least 1 minute.";
+            error = "Set at least 1 second.";
             return false;
         }
         if (total > PowerTimerService.Longest)
@@ -173,9 +251,14 @@ public partial class PowerTimerViewModel : ObservableObject, IDisposable
         else _refresh.Stop();
     }
 
-    internal static string Format(TimeSpan left) => left.TotalHours >= 1
-        ? $"{(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00}"
-        : $"{left.Minutes}:{left.Seconds:00}";
+    internal static string Format(TimeSpan left)
+    {
+        if (left <= TimeSpan.Zero) return "0:00";
+        var whole = TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds));
+        return whole.TotalHours >= 1
+            ? $"{(int)whole.TotalHours}:{whole.Minutes:00}:{whole.Seconds:00}"
+            : $"{whole.Minutes}:{whole.Seconds:00}";
+    }
 
     internal static string WarningMessage(PowerTimerAction action) => action switch
     {

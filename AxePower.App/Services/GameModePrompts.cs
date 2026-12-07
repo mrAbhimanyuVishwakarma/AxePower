@@ -26,6 +26,9 @@ public interface IGameModePrompts
     /// <paramref name="action"/> is "close" or "stop". False keeps them.</summary>
     bool ConfirmCautionClose(string action, IReadOnlyList<string> names);
 
+    /// <summary>Priority confirmation before closing selected running apps/windows so unsaved work is not lost.</summary>
+    bool ConfirmCloseOpenApps(IReadOnlyList<string> appNames);
+
     /// <summary>True for "Restart now".</summary>
     bool AskRestartNow(GpuDisplayMode mode);
 
@@ -65,6 +68,13 @@ public sealed class WindowGameModePrompts : IGameModePrompts
         + (action == "stop" ? ". Stop them too?" : ". Close them too?")
         + " The others you selected go ahead either way.",
         action == "stop" ? "Stop them too" : "Close them too", "Skip these", CautionSeconds);
+
+    public bool ConfirmCloseOpenApps(IReadOnlyList<string> appNames) => Show(
+        "Close open windows or apps?",
+        "Should I close the current open windows or apps, or leave it running?\n\n" +
+        "Closing apps immediately can destroy unsaved work in open documents.\n" +
+        "Selected: " + string.Join(", ", appNames.Take(6)) + (appNames.Count > 6 ? $" and {appNames.Count - 6} more." : "."),
+        "Close apps", "Leave running", 0);
 
     public bool AskRestartNow(GpuDisplayMode mode) => Show(
         "Restart to apply",

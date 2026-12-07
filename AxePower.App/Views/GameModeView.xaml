@@ -136,6 +136,7 @@
         </Style>
     </UserControl.Resources>
 
+    <Grid>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="32,24,32,24">
             <Grid.RowDefinitions>
@@ -253,13 +254,14 @@
                             <Border Grid.Column="2" BorderBrush="#222C3D" BorderThickness="1,0,0,0" Padding="22,0,0,0" VerticalAlignment="Center">
                                 <StackPanel Width="205">
                                     <Button Command="{Binding OptimizeRamNowCommand}" Cursor="Hand" Margin="0,0,0,14" HorizontalAlignment="Stretch"
-                                            ToolTip="Flush the standby memory list right now">
+                                            ToolTip="Clear the standby memory cache right now"
+                                            AutomationProperties.Name="Clean RAM">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border x:Name="bd" Background="#1C182F" BorderBrush="#8B5CF6" BorderThickness="1"
                                                         CornerRadius="9" Padding="14,8">
                                                     <Grid>
-                                                        <TextBlock Text="Purge RAM" Foreground="#C4B5FD" FontWeight="SemiBold" FontSize="13.5"
+                                                        <TextBlock Text="Clean RAM" Foreground="#C4B5FD" FontWeight="SemiBold" FontSize="13.5"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,16,0"/>
                                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                                                    Foreground="#C4B5FD" HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -291,7 +293,8 @@
                                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11.5"
                                                    LineHeight="15" LineStackingStrategy="BlockLineHeight"><Run Text="Auto-Pause"/><LineBreak/><Run Text="Heavy Services"/></TextBlock>
                                         <CheckBox Grid.Column="1" Style="{StaticResource MiniToggleSwitchStyle}"
-                                                  IsChecked="{Binding AutoPauseServicesInBeast, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                                  IsChecked="{Binding AutoPauseServicesInBeast, Mode=TwoWay}" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Auto-Pause Heavy Services"/>
                                     </Grid>
 
                                     <!-- Switch 2: Auto-Flush Standby RAM -->
@@ -304,7 +307,8 @@
                                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11.5"
                                                    LineHeight="15" LineStackingStrategy="BlockLineHeight"><Run Text="Auto-Flush"/><LineBreak/><Run Text="Standby RAM"/></TextBlock>
                                         <CheckBox Grid.Column="1" Style="{StaticResource MiniToggleSwitchStyle}"
-                                                  IsChecked="{Binding AutoFlushRamOnGameLaunch, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                                  IsChecked="{Binding AutoFlushRamOnGameLaunch, Mode=TwoWay}" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Auto-Flush Standby RAM"/>
                                     </Grid>
 
                                     <!-- Switch 3: Auto-Restore on Exit -->
@@ -317,7 +321,8 @@
                                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11.5"
                                                    LineHeight="15" LineStackingStrategy="BlockLineHeight"><Run Text="Auto-Restore"/><LineBreak/><Run Text="on Exit"/></TextBlock>
                                         <CheckBox Grid.Column="1" Style="{StaticResource MiniToggleSwitchStyle}"
-                                                  IsChecked="{Binding AutoRestoreOnEco, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                                  IsChecked="{Binding AutoRestoreOnEco, Mode=TwoWay}" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Auto-Restore on Exit"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>
@@ -661,20 +666,31 @@
                                     <Run Text="⚠ " FontWeight="Bold"/><Run Text="Close selected apps to free up RAM when Game Mode activates."/>
                                 </TextBlock>
 
-                                <Button Grid.Column="2" Command="{Binding KillSelectedNowCommand}"
-                                        Background="#D97706" Foreground="#000000" BorderThickness="0"
-                                        Padding="14,6" Height="28" FontSize="12" FontWeight="SemiBold" Cursor="Hand">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"
-                                                    TextElement.Foreground="{TemplateBinding Foreground}">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                    <TextBlock Text="Kill Selected Now" FontWeight="Bold"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                </Button>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Command="{Binding KillSelectedNowCommand}"
+                                            Background="#D97706" Foreground="#000000" BorderThickness="0"
+                                            Padding="14,6" Height="28" FontSize="12" FontWeight="SemiBold" Cursor="Hand"
+                                            Margin="0,0,6,0">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"
+                                                        TextElement.Foreground="{TemplateBinding Foreground}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <TextBlock Text="Kill Selected Now" FontWeight="Bold"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                    <Button Command="{Binding MaximizeBackgroundAppsCommand}"
+                                            Style="{DynamicResource SecondaryButtonStyle}"
+                                            Width="28" Height="28" Padding="0"
+                                            ToolTip="Maximize Background Apps"
+                                            AutomationProperties.Name="Maximize Background Apps">
+                                        <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                </StackPanel>
                             </Grid>
 
                             <!-- Background Apps List Container -->
@@ -756,11 +772,22 @@
                                                FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center"/>
                                 </StackPanel>
 
-                                <Button Grid.Column="1" Command="{Binding OptimizeSelectedServicesCommand}"
-                                        Style="{DynamicResource SecondaryButtonStyle}" Padding="12,4" Height="26" FontSize="11.5">
-                                    <TextBlock Text="Optimize Services" FontWeight="SemiBold"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                                </Button>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Command="{Binding OptimizeSelectedServicesCommand}"
+                                            Style="{DynamicResource SecondaryButtonStyle}" Padding="12,4" Height="26" FontSize="11.5"
+                                            Margin="0,0,6,0">
+                                        <TextBlock Text="Optimize Services" FontWeight="SemiBold"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                    <Button Command="{Binding MaximizeServicesCommand}"
+                                            Style="{DynamicResource SecondaryButtonStyle}"
+                                            Width="28" Height="26" Padding="0"
+                                            ToolTip="Maximize System Services"
+                                            AutomationProperties.Name="Maximize System Services">
+                                        <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </Button>
+                                </StackPanel>
                             </Grid>
 
                             <!-- System Services List Container -->
@@ -845,9 +872,23 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Grid.Column="1" Text="CPU &amp; GPU TELEMETRY" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="2" Background="#1A10B981" BorderBrush="#3310B981" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                        <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
-                                    </Border>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource TinySquareIconButtonStyle}"
+                                                Width="17" Height="17" Margin="0,0,6,0"
+                                                Click="DeviceManager_Click"
+                                                ToolTip="Open Device Manager"
+                                                AutomationProperties.Name="Open Device Manager">
+                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="9.5"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </Button>
+                                        <Button Content="LIVE" Style="{StaticResource LiveBadgeButtonStyle}"
+                                                Padding="5,1" FontSize="9.5"
+                                                Click="LiveTelemetry_Click">
+                                            <Button.LayoutTransform>
+                                                <ScaleTransform ScaleX="0.75" ScaleY="0.75"/>
+                                            </Button.LayoutTransform>
+                                        </Button>
+                                    </StackPanel>
                                 </Grid>
 
                                 <!-- 2x2 Telemetry Grid: CPU, GPU, RAM, NET -->
@@ -1042,5 +1083,340 @@
             </StackPanel>
         </Grid>
     </ScrollViewer>
+
+    <!-- Maximized Overlay for Background Apps or System Services -->
+    <Grid Background="#B0000000"
+          Visibility="{Binding IsAnySectionMaximized, Converter={StaticResource BoolToVis}}"
+          MouseDown="MaximizedBackdrop_MouseDown">
+        <!-- Maximized Background Apps -->
+        <Border Margin="36,28" MaxWidth="920" MaxHeight="720" CornerRadius="16" BorderThickness="1" Padding="24"
+                Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                Visibility="{Binding IsAppsMaximized, Converter={StaticResource BoolToVis}}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.5" Color="#000000"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Background Apps" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                        <Border CornerRadius="6" Padding="8,3" Margin="12,0,0,0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedAppsSummary}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Refresh" Height="30" Padding="12,0" Margin="0,0,8,0"
+                                Command="{Binding RefreshBackgroundAppsCommand}" ToolTip="Rescan running background apps"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Width="32" Height="30" Padding="0"
+                                Command="{Binding CloseMaximizedPanelCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close maximized Background Apps">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Search & Bulk Selection Toolbar -->
+                <Grid Grid.Row="1" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="0,0,12,0">
+                        <TextBox x:Name="AppsSearchBox" Height="32" Padding="10,6" FontSize="13"
+                                 Background="{DynamicResource CardBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                 Text="{Binding AppsSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Filter apps by name" AutomationProperties.Name="Filter background apps"/>
+                        <TextBlock Text="Search" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="13"
+                                   Foreground="{DynamicResource MutedTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Text, ElementName=AppsSearchBox}" Value=""/>
+                                                <Condition Binding="{Binding IsKeyboardFocused, ElementName=AppsSearchBox}" Value="False"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Select all" Height="32" Padding="12,0" Margin="0,0,6,0"
+                                Command="{Binding SelectAllAppsCommand}" ToolTip="Select all safe background apps"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Unselect all" Height="32" Padding="12,0" Margin="0,0,6,0"
+                                Command="{Binding DeselectAllAppsCommand}" ToolTip="Unselect all background apps"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Running only" Height="32" Padding="12,0"
+                                Command="{Binding SelectRunningAppsOnlyCommand}" ToolTip="Select only currently running safe apps"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Full-height List -->
+                <Border Grid.Row="2" Background="{DynamicResource WindowSecondaryBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16,12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding RunningBackgroundApps}">
+                            <ItemsControl.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,4"
+                                                       Foreground="{DynamicResource MutedTextBrush}" Typography.Capitals="AllSmallCaps"/>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ItemsControl.GroupStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="{Binding ProcessName, StringFormat='Select {0}'}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#F59E0B" Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" Visibility="{Binding IsCaution, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="{Binding ProcessName}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13.5" FontWeight="Medium"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding CautionReason}" FontSize="11.5" Foreground="#F59E0B" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding IsCaution, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" BorderThickness="1" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#3B1219"/>
+                                                    <Setter Property="BorderBrush" Value="#881B24"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsKilled}" Value="True">
+                                                            <Setter Property="Background" Value="#1F2937"/>
+                                                            <Setter Property="BorderBrush" Value="#374151"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#F87171"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsKilled}" Value="True">
+                                                                <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- Footer -->
+                <Grid Grid.Row="3" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Caution apps (such as open windows with unsaved work) are skipped by Select all."
+                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    <Button Grid.Column="1" Command="{Binding KillSelectedNowCommand}"
+                            Background="#D97706" Foreground="#000000" BorderThickness="0"
+                            Padding="18,8" Height="34" FontSize="13" FontWeight="Bold" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                    <TextBlock Text="Kill Selected Now" FontWeight="Bold" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Maximized System Services -->
+        <Border Margin="36,28" MaxWidth="920" MaxHeight="720" CornerRadius="16" BorderThickness="1" Padding="24"
+                Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                Visibility="{Binding IsServicesMaximized, Converter={StaticResource BoolToVis}}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.5" Color="#000000"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="System Services" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                        <Border CornerRadius="6" Padding="8,3" Margin="12,0,0,0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedServicesSummary}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Refresh" Height="30" Padding="12,0" Margin="0,0,8,0"
+                                Command="{Binding RefreshServicesCommand}" ToolTip="Rescan Windows services"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Width="32" Height="30" Padding="0"
+                                Command="{Binding CloseMaximizedPanelCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close maximized System Services">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Search & Bulk Selection Toolbar -->
+                <Grid Grid.Row="1" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="0,0,12,0">
+                        <TextBox x:Name="ServicesSearchBox" Height="32" Padding="10,6" FontSize="13"
+                                 Background="{DynamicResource CardBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                 Text="{Binding ServicesSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Filter services by name" AutomationProperties.Name="Filter system services"/>
+                        <TextBlock Text="Search" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="13"
+                                   Foreground="{DynamicResource MutedTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Text, ElementName=ServicesSearchBox}" Value=""/>
+                                                <Condition Binding="{Binding IsKeyboardFocused, ElementName=ServicesSearchBox}" Value="False"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Select all" Height="32" Padding="12,0" Margin="0,0,6,0"
+                                Command="{Binding SelectAllServicesCommand}" ToolTip="Select all safe system services"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Unselect all" Height="32" Padding="12,0" Margin="0,0,6,0"
+                                Command="{Binding DeselectAllServicesCommand}" ToolTip="Unselect all system services"/>
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Running only" Height="32" Padding="12,0"
+                                Command="{Binding SelectRunningServicesOnlyCommand}" ToolTip="Select only currently running safe services"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Full-height List -->
+                <Border Grid.Row="2" Background="{DynamicResource WindowSecondaryBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16,12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding AvailableServices}">
+                            <ItemsControl.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,4"
+                                                       Foreground="{DynamicResource MutedTextBrush}" Typography.Capitals="AllSmallCaps"/>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ItemsControl.GroupStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="{Binding DisplayName, StringFormat='Select {0}'}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#F59E0B" Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" Visibility="{Binding IsCaution, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13.5" FontWeight="Medium"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding CautionReason}" FontSize="11.5" Foreground="#F59E0B" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding IsCaution, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="2" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#0E3326"/>
+                                                    <Setter Property="BorderBrush" Value="#136040"/>
+                                                    <Setter Property="BorderThickness" Value="1"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                                            <Setter Property="Background" Value="#3B1219"/>
+                                                            <Setter Property="BorderBrush" Value="#881B24"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#34D399"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                                                <Setter Property="Foreground" Value="#F87171"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- Footer -->
+                <Grid Grid.Row="3" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="A change preview is shown before any service is paused, and changes can be rolled back."
+                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    <Button Grid.Column="1" Command="{Binding OptimizeSelectedServicesCommand}"
+                            Style="{DynamicResource PrimaryButtonStyle}" Padding="18,8" Height="34" FontSize="13">
+                        <TextBlock Text="Optimize Services" FontWeight="SemiBold"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+    </Grid>
 
 </UserControl>

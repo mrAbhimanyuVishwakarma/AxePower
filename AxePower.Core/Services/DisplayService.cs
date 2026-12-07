@@ -185,6 +185,8 @@ public class DisplayService : IRefreshRateController
 
     // HDR / wide-gamut state for a display target
     private const uint DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9;
+    private const uint DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2 = 15;
+    private const uint DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct DISPLAYCONFIG_DEVICE_INFO_HEADER
@@ -199,13 +201,26 @@ public class DisplayService : IRefreshRateController
     private struct DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
     {
         public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
-        public uint value;              // bit 0 advancedColorSupported, bit 1 advancedColorEnabled
+        public uint value;              // bit 0 advancedColorSupported, bit 1 advancedColorEnabled, bit 2 wideColorEnforced
         public uint colorEncoding;
         public uint bitsPerColorChannel;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+        public uint value;              // bit 4 highDynamicRangeSupported, bit 5 highDynamicRangeUserEnabled, bit 6 wideColorSupported, bit 7 wideColorUserEnabled
+        public uint colorEncoding;
+        public uint bitsPerColorChannel;
+        public uint activeColorMode;    // 0 = SDR, 1 = WCG (Auto Color Management), 2 = HDR
+    }
+
     [DllImport("user32.dll")]
     private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO requestPacket);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2 requestPacket);
 
     [DllImport("user32.dll")]
     private static extern int GetDisplayConfigBufferSizes(
@@ -221,8 +236,8 @@ public class DisplayService : IRefreshRateController
         public int Height { get; set; }
         public int CurrentRefreshRate { get; set; }
 
-        /// <summary>"On", "Off" or "Not supported".</summary>
-        public string HdrStatus { get; set; } = "Not supported";
+        /// <summary>"On" when HDR is supported and enabled, otherwise "Off".</summary>
+        public string HdrStatus { get; set; } = "Off";
 
         public string ResolutionDisplay => Width > 0 && Height > 0 ? $"{Width}x{Height}" : "Unknown";
 
@@ -256,8 +271,8 @@ public class DisplayService : IRefreshRateController
     }
 
     /// <summary>
-    /// Queries the active display paths for HDR support. Returns "On" when any display has
-    /// it enabled, "Off" when supported but disabled, otherwise "Not supported".
+    /// Queries the active display paths for HDR support. Returns "On" when any display
+    /// supports HDR and has it enabled, otherwise "Off".
     /// </summary>
     private string GetHdrStatus()
     {
@@ -265,44 +280,79 @@ public class DisplayService : IRefreshRateController
         {
             uint pathCount = 0, modeCount = 0;
             if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, ref pathCount, ref modeCount) != 0)
-                return "Not supported";
+                return "Off";
 
             var paths = new DISPLAYCONFIG_PATH_INFO[pathCount];
             var modes = new DISPLAYCONFIG_MODE_INFO[modeCount];
             if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
-                return "Not supported";
+                return "Off";
 
-            bool supported = false;
             for (int i = 0; i < pathCount; i++)
             {
-                var request = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+                var adapterId = paths[i].targetInfo.adapterId;
+                var targetId = paths[i].targetInfo.id;
+
+                // Windows 11 24H2+ separates HDR from Wide Color Gamut / Auto Color Management.
+                var request2 = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
                 {
                     header = new DISPLAYCONFIG_DEVICE_INFO_HEADER
                     {
-                        type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
-                        size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO)),
-                        adapterId = paths[i].targetInfo.adapterId,
-                        id = paths[i].targetInfo.id
+                        type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2,
+                        size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2)),
+                        adapterId = adapterId,
+                        id = targetId
                     }
                 };
 
-                if (DisplayConfigGetDeviceInfo(ref request) != 0)
-                    continue;
+                bool isOn;
+                if (DisplayConfigGetDeviceInfo(ref request2) == 0)
+                {
+                    (isOn, _) = ClassifyHdrFromInfo2(request2.value, request2.activeColorMode);
+                }
+                else
+                {
+                    var request1 = new DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
+                    {
+                        header = new DISPLAYCONFIG_DEVICE_INFO_HEADER
+                        {
+                            type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
+                            size = (uint)Marshal.SizeOf(typeof(DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO)),
+                            adapterId = adapterId,
+                            id = targetId
+                        }
+                    };
 
-                bool advancedColorSupported = (request.value & 0x1) != 0;
-                bool advancedColorEnabled = (request.value & 0x2) != 0;
+                    if (DisplayConfigGetDeviceInfo(ref request1) != 0)
+                        continue;
 
-                if (advancedColorEnabled) return "On";
-                if (advancedColorSupported) supported = true;
+                    (isOn, _) = ClassifyHdrFromInfo1(request1.value);
+                }
+
+                if (isOn) return "On";
             }
 
-            return supported ? "Off" : "Not supported";
+            return "Off";
         }
         catch (Exception ex)
         {
             _logService.LogWarning($"[Display] HDR query failed: {ex.Message}");
-            return "Not supported";
+            return "Off";
         }
+    }
+
+    internal static (bool IsOn, bool IsSupported) ClassifyHdrFromInfo2(uint value, uint activeColorMode)
+    {
+        bool hdrActive = activeColorMode == DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR;
+        bool hdrSupported = hdrActive || (value & 0x10) != 0;
+        return (hdrActive, hdrSupported);
+    }
+
+    internal static (bool IsOn, bool IsSupported) ClassifyHdrFromInfo1(uint value)
+    {
+        bool advancedColorSupported = (value & 0x1) != 0;
+        bool advancedColorEnabled = (value & 0x2) != 0;
+        bool wideColorEnforced = (value & 0x4) != 0;
+        return (advancedColorEnabled && !wideColorEnforced, advancedColorSupported && !wideColorEnforced);
     }
 
     public DisplayService(LogService logService)

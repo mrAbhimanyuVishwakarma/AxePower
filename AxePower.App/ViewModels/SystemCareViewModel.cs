@@ -14,11 +14,11 @@ public partial class SystemCareViewModel : ObservableObject
 
     public IReadOnlyList<SystemCareCategoryItem> Categories { get; } = new[]
     {
-        new SystemCareCategoryItem("All", "All Tweaks", "\uE71D", "OPTIMIZE"),
+        new SystemCareCategoryItem("All", "All Tweaks", "\uE71D"),
         new SystemCareCategoryItem("Privacy", "Privacy & Telemetry", "\uEA18"),
         new SystemCareCategoryItem("Gaming", "Gaming & Latency", "\uE7FC"),
         new SystemCareCategoryItem("Windows11", "Windows 11 QoL", "\uE713"),
-        new SystemCareCategoryItem("Doctor", "Health & Repairs", "\uE90F", "DOCTOR & REPAIR"),
+        new SystemCareCategoryItem("Doctor", "Health & Repairs", "\uE90F"),
         new SystemCareCategoryItem("Cleaner", "Junk & Shader Cleaner", "\uE74D"),
         new SystemCareCategoryItem("Dns", "Low-Latency DNS", "\uE774"),
     };
@@ -32,7 +32,7 @@ public partial class SystemCareViewModel : ObservableObject
     private string _selectedCategory = "All";
 
     [ObservableProperty]
-    private bool _isCategoryListCollapsed;
+    private bool _isCategoryListCollapsed = true;
 
     public bool IsOptimizerActive => ActiveSection == "Optimizer";
     public bool IsDoctorActive => ActiveSection == "Doctor";
@@ -80,18 +80,16 @@ public partial class SystemCareViewModel : ObservableObject
 
 public partial class SystemCareCategoryItem : ObservableObject
 {
-    public SystemCareCategoryItem(string id, string title, string glyph, string? groupHeader = null)
+    public SystemCareCategoryItem(string id, string title, string glyph)
     {
         Id = id;
         Title = title;
         Glyph = glyph;
-        GroupHeader = groupHeader;
     }
 
     public string Id { get; }
     public string Title { get; }
     public string Glyph { get; }
-    public string? GroupHeader { get; }
 
     [ObservableProperty]
     private bool _isSelected;

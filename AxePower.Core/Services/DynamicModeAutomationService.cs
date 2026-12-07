@@ -33,6 +33,7 @@ public class DynamicModeAutomationService : IDynamicModeAutomationService
                                      string.Equals(newMode, "GameMode", StringComparison.OrdinalIgnoreCase);
 
         bool isEcoOrBalanced = string.Equals(newMode, "Eco", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(newMode, "Smart", StringComparison.OrdinalIgnoreCase) ||
                                string.Equals(newMode, "Balanced", StringComparison.OrdinalIgnoreCase);
 
         if (isHighPerformanceMode)

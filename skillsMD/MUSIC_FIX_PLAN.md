@@ -5,7 +5,7 @@ description: Live list of open issues and unverified work in AxePower Music and 
 
 # AxePower Music — Fix Plan & Verification Ledger
 
-> **Branch:** `windowsupdatepage-rework` · **Last updated:** 2026-11-27 · **Last commit covered:** `1fb822d` plus the LAN Drop button contrast update. The live checks below still apply.
+> **Branch:** `v2.1.6` · **Last updated:** 2026-12-07 · **Last commit covered:** `990b38d` plus v2.1.6 working-tree updates. The live checks below still apply.
 
 This file is the running list of what is **not** finished or **not** proven in AxePower Music
 and the LAN portal it shares with Phone Hub. It exists because a lot of this work compiles and
@@ -61,6 +61,12 @@ Ids are `M<n>` for Music, `P<n>` for the portal, and are never reused.
 ---
 
 ## Open
+
+### M11 — Echo Music Desktop launcher & SMTC playback bridge have not been tested against live Echo Music Desktop
+**Where:** [EchoMusicService.cs](../AxePower.Core/Services/Music/EchoMusicService.cs), [NowPlayingViewModel.cs](../AxePower.App/ViewModels/Music/NowPlayingViewModel.cs), [MusicView.xaml](../AxePower.App/Views/Music/MusicView.xaml)
+**Why it matters:** The `Echo Music` button replaces `YT Music` in the Music header to launch/focus Echo Music Desktop (`EchoMusicApp/Desktop`) and mirror/control its playback via Windows SMTC (`GlobalSystemMediaTransportControlsSessionManager`). Unit tests cover `IsEchoSessionId` and `NowPlayingViewModel` with a fake `IEchoMusicService`, not a live Echo Music Desktop SMTC session.
+**How to verify:** Install/open Echo Music Desktop, click `Echo Music` in AxePower Music, play a track in Echo Music, and verify AxePower displays title/artist/cover/progress and forwards Play/Pause, Next, Previous, and Seek.
+**Found:** 2026-12-07 / working tree on `v2.1.6`
 
 ### P4 — LAN Drop uses HTTP on the local network
 

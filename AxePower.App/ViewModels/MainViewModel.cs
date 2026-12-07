@@ -841,7 +841,7 @@ public partial class MainViewModel : ObservableObject
         AllToolGuides.Add(new AxePower.App.Models.ToolInstructionItem
         {
             Id = "Debloat",
-            Title = "Debloat & Windows Tools Hub",
+            Title = "Debloat & Tools",
             IconGlyph = "\uE756",
             Subtitle = "Win11Debloat (Raphire) & WinUtil (Chris Titus Tech)",
             Credit = "Powered by Win11Debloat (Raphire) & WinUtil (Chris Titus Tech)",
