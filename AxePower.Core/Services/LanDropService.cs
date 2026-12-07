@@ -46,11 +46,17 @@ public class LanDropService : IDisposable, ILanDropHost
     private readonly SemaphoreSlim _connectionThrottle;
     private readonly Func<string?, NetworkClassificationResult> _networkClassifier;
     private readonly Func<IPAddress, bool> _addressIsLocal;
+    private readonly Func<DateTime> _utcNow;
 
     /// <summary>Re-checks token expiry, idle clients and the network profile while serving.</summary>
     private Timer? _watchdog;
     private NetworkSecurityCategory _sessionNetworkCategory;
     private bool _untrustedNetworkAllowed;
+    private DateTime _serverStartedUtc;
+    private int _activeTransfers;
+
+    public int ActiveTransferCount => Volatile.Read(ref _activeTransfers);
+    public bool IsAutoClosePending { get; private set; }
 
     /// <summary>The session cookie the portal page authenticates with once the QR link has been opened.</summary>
     internal const string SessionCookieName = LanDropAuthenticator.SessionCookieName;
@@ -108,11 +114,13 @@ public class LanDropService : IDisposable, ILanDropHost
         Func<string?, NetworkClassificationResult>? networkClassifier = null,
         Func<IPAddress, bool>? addressIsLocal = null,
         string? downloadDirectory = null,
-        IRemoteMediaActions? remoteActions = null)
+        IRemoteMediaActions? remoteActions = null,
+        Func<DateTime>? utcNow = null)
     {
         _logService = logService;
         _networkClassifier = networkClassifier ?? NetworkProfileClassifier.ClassifyCurrentNetwork;
         _addressIsLocal = addressIsLocal ?? NetworkProfileClassifier.IsLocalAddress;
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _token = token;
         _limits = limits ?? new LanDropSecurityLimits();
         _connectionThrottle = new SemaphoreSlim(_limits.MaxConcurrentClients, _limits.MaxConcurrentClients);
@@ -240,6 +248,8 @@ public class LanDropService : IDisposable, ILanDropHost
             _cts = new CancellationTokenSource();
             _tcpListener = new TcpListener(bindAddress, CurrentPort);
             _tcpListener.Start();
+            _serverStartedUtc = _utcNow();
+            IsAutoClosePending = false;
 
             _listenTask = Task.Run(() => AcceptConnectionsAsync(_tcpListener, _cts.Token));
             _watchdog = new Timer(_ => CheckSessionHealth(), null, _limits.SessionWatchdogInterval, _limits.SessionWatchdogInterval);
@@ -262,6 +272,7 @@ public class LanDropService : IDisposable, ILanDropHost
         {
             _watchdog?.Dispose();
             _watchdog = null;
+            IsAutoClosePending = false;
             _cts?.Cancel();
             _tcpListener?.Stop();
             _tcpListener = null;
@@ -302,6 +313,25 @@ public class LanDropService : IDisposable, ILanDropHost
         try
         {
             if (_clients.PruneIdle()) OnClientsChanged?.Invoke(this, EventArgs.Empty);
+
+            if (_limits.ServerAutoCloseTimeout > TimeSpan.Zero &&
+                _utcNow() - _serverStartedUtc >= _limits.ServerAutoCloseTimeout)
+            {
+                if (ActiveTransferCount > 0)
+                {
+                    if (!IsAutoClosePending)
+                    {
+                        IsAutoClosePending = true;
+                        _logService.LogInfo("[LanDrop] 15-minute safety limit reached; waiting for active file transfer to finish before stopping.");
+                    }
+                }
+                else
+                {
+                    _logService.LogInfo("[LanDrop] 15-minute safety limit reached. Stopping the server.");
+                    StopServer();
+                    return;
+                }
+            }
 
             if (_token.IsExpired)
             {
@@ -403,6 +433,28 @@ public class LanDropService : IDisposable, ILanDropHost
     void ILanDropHost.FileReceived(LanDropFileItem item) => OnFileReceived?.Invoke(this, item);
 
     void ILanDropHost.TextReceived(LanDropTextMessage message) => OnTextReceived?.Invoke(this, message);
+
+    void ILanDropHost.BeginTransfer() => BeginTransfer();
+
+    void ILanDropHost.EndTransfer() => EndTransfer();
+
+    internal void BeginTransfer() => Interlocked.Increment(ref _activeTransfers);
+
+    internal void EndTransfer()
+    {
+        if (Interlocked.Decrement(ref _activeTransfers) > 0) return;
+        Volatile.Write(ref _activeTransfers, 0);
+        if (!IsRunning) return;
+
+        bool timedOut = IsAutoClosePending ||
+            (_limits.ServerAutoCloseTimeout > TimeSpan.Zero &&
+             _utcNow() - _serverStartedUtc >= _limits.ServerAutoCloseTimeout);
+        if (timedOut)
+        {
+            _logService.LogInfo("[LanDrop] Active transfer completed after the 15-minute safety limit. Stopping the server.");
+            StopServer();
+        }
+    }
 
     // -- Listener -----------------------------------------------------------------------------
 

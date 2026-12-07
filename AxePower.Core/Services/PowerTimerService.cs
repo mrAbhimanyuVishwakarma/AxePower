@@ -75,7 +75,7 @@ public sealed class WindowsPowerActions : IPowerActions
 public sealed class PowerTimerService : IDisposable
 {
     public static readonly TimeSpan WarningLead = TimeSpan.FromMinutes(2);
-    public static readonly TimeSpan Shortest = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan Shortest = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan Longest = TimeSpan.FromHours(24);
 
     private readonly IPowerActions _actions;
@@ -125,7 +125,7 @@ public sealed class PowerTimerService : IDisposable
     /// <summary>Two minutes left. Raised once per countdown, on any thread.</summary>
     public event EventHandler? WarningReached;
 
-    /// <summary>Starts (or replaces) the countdown. The delay is clamped to 1 minute – 24 hours.</summary>
+    /// <summary>Starts (or replaces) the countdown. The delay is clamped to 1 second – 24 hours.</summary>
     public void Start(PowerTimerAction action, TimeSpan delay)
     {
         if (delay < Shortest) delay = Shortest;

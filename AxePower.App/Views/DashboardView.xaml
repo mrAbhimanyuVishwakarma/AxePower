@@ -466,9 +466,22 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                     <TextBlock Grid.Column="1" Text="CPU &amp; GPU TELEMETRY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="2" Background="#1A10B981" BorderBrush="#3310B981" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                        <TextBlock Text="LIVE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
-                                    </Border>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource TinySquareIconButtonStyle}"
+                                                Width="15" Height="15" Margin="0,0,5,0"
+                                                Click="DeviceManager_Click"
+                                                ToolTip="Open Device Manager"
+                                                AutomationProperties.Name="Open Device Manager">
+                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="8.5"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </Button>
+                                        <Button Content="LIVE" Style="{StaticResource LiveBadgeButtonStyle}"
+                                                Padding="5,0.5" FontSize="8.5" Click="LiveTelemetry_Click">
+                                            <Button.LayoutTransform>
+                                                <ScaleTransform ScaleX="0.75" ScaleY="0.75"/>
+                                            </Button.LayoutTransform>
+                                        </Button>
+                                    </StackPanel>
                                 </Grid>
 
                                 <!-- 2x2 Telemetry Grid: CPU, GPU, RAM, WiFi -->
@@ -706,7 +719,9 @@
                                     </Grid>
 
                                     <!-- High-Resolution Timeline Sparkline Canvas with Glowing Gradient -->
-                                    <Border Grid.Column="1" Height="82" Background="{DynamicResource ElevatedCardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8">
+                                    <Border Grid.Column="1" Height="82" Background="{DynamicResource ElevatedCardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8"
+                                            Cursor="Hand" ToolTip="Open Battery"
+                                            MouseLeftButtonUp="BatteryGraph_MouseLeftButtonUp">
                                         <Grid ClipToBounds="True">
                                             <!-- Background Grid Lines -->
                                             <Grid Opacity="0.12">

@@ -35,15 +35,15 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                <!-- Source switch: the page shows either YouTube Music or the local library -->
-                <RadioButton Style="{StaticResource MusicModeButtonStyle}" GroupName="MusicSourceMode" Margin="0,0,8,0"
-                             IsChecked="{Binding IsYouTubeMode, Mode=TwoWay}"
-                             ToolTip="Search and play from YouTube Music" AutomationProperties.Name="YouTube Music">
+                <!-- External Echo Music Desktop launcher + Local Music library -->
+                <Button Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="12,7" FontSize="12.5" FontWeight="Medium"
+                        Command="{Binding OpenEchoMusicCommand}"
+                        ToolTip="Open Echo Music Desktop and control it from AxePower" AutomationProperties.Name="Echo Music">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#FF0000" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="YT Music" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Echo Music" VerticalAlignment="Center" />
                     </StackPanel>
-                </RadioButton>
+                </Button>
 
                 <RadioButton Style="{StaticResource MusicModeButtonStyle}" GroupName="MusicSourceMode" Margin="0,0,8,0"
                              IsChecked="{Binding IsLocalMode, Mode=TwoWay}"

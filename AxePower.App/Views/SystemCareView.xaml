@@ -14,7 +14,6 @@
 
     <UserControl.Resources>
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
-        <converters:NullToVisibilityConverter x:Key="NotNullToVis" Invert="True"/>
     </UserControl.Resources>
 
     <Grid>
@@ -51,7 +50,7 @@
                 </Border>
 
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="12,20,10,12">
+                    <Grid DockPanel.Dock="Top" Margin="10,20,10,12">
                         <TextBlock Text="System Care"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    FontSize="18"
@@ -113,13 +112,6 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding GroupHeader}"
-                                                   FontSize="10"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource MutedTextBrush}"
-                                                   Margin="10,12,8,6"
-                                                   Visibility="{Binding GroupHeader, Converter={StaticResource NotNullToVis}}"/>
-
                                         <Button Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding Id}"
                                                 Cursor="Hand"

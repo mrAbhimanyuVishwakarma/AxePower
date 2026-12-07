@@ -48,27 +48,44 @@
             </Setter>
         </Style>
 
-        <Style x:Key="TimerNumberBoxStyle" TargetType="TextBox">
-            <Setter Property="Width" Value="46" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="MaxLength" Value="4" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+        <!-- Vertical action selector pill inside the left card -->
+        <Style x:Key="TimerActionRadioStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="box" CornerRadius="8" BorderThickness="1"
-                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
-                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="2,0" />
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bg" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <TextBlock Text="{TemplateBinding Content}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       FontWeight="{TemplateBinding FontWeight}"
+                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                       VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+                            </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -76,31 +93,185 @@
             </Setter>
         </Style>
 
-        <Style x:Key="PresetButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="10,0" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="FontSize" Value="12" />
+        <!-- Compact '-' and '+' buttons inside each time unit capsule -->
+        <Style x:Key="TimerStepperButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="25" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" CornerRadius="11" BorderThickness="1.5"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}">
+                            <TextBlock Text="{TemplateBinding Content}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       FontWeight="{TemplateBinding FontWeight}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TimerNumberBoxStyle" TargetType="TextBox">
+            <Setter Property="Width" Value="50" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MaxLength" Value="4" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="box" CornerRadius="9" BorderThickness="1.5"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="2,0" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TimerPresetButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" CornerRadius="10" BorderThickness="1.5"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <TextBlock Text="{TemplateBinding Content}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       FontWeight="{TemplateBinding FontWeight}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TimerStartButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="FontFamily" Value="{StaticResource PrimaryFontFamily}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Content" Value="Start timer" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="21">
+                            <TextBlock Text="{TemplateBinding Content}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       FontFamily="{TemplateBinding FontFamily}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       FontWeight="{TemplateBinding FontWeight}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter Property="Content" Value="Replace timer" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
     <StackPanel HorizontalAlignment="Right">
         <!-- Options panel: drawn in the window, not a Popup, so it never floats above other apps -->
-        <Border Width="316" Padding="18" Margin="0,0,0,10" CornerRadius="14" BorderThickness="1"
+        <Border MinWidth="428" MaxWidth="464" Padding="18" Margin="0,0,0,10" CornerRadius="16" BorderThickness="1"
                 Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
                 Visibility="{Binding IsFlyoutOpen, Converter={StaticResource BoolToVis}}">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.4" Color="#000000" />
             </Border.Effect>
             <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                    <TextBlock Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource AccentBrush}"
+                <!-- Header -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <TextBlock Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="{DynamicResource AccentBrush}"
                                VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBlock Text="Power timer" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Power timer" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <!-- Running: what is due and when, with cancel and more time -->
-                <Border CornerRadius="10" Padding="12,10" Margin="0,0,0,14" BorderThickness="1"
+                <Border CornerRadius="12" Padding="12,10" Margin="0,0,0,12" BorderThickness="1"
                         Background="{DynamicResource CardBackgroundBrush}"
                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
                     <Border.Style>
@@ -142,61 +313,200 @@
                     </Grid>
                 </Border>
 
-                <!-- What to do -->
-                <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="2" HorizontalAlignment="Left" Margin="0,0,0,14">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource MusicTabRadioStyle}" GroupName="PowerTimerAction" Content="Shut down"
-                                     IsChecked="{Binding IsShutdownSelected, Mode=TwoWay}" />
-                        <RadioButton Style="{StaticResource MusicTabRadioStyle}" GroupName="PowerTimerAction" Content="Restart"
-                                     IsChecked="{Binding IsRestartSelected, Mode=TwoWay}" />
-                        <RadioButton Style="{StaticResource MusicTabRadioStyle}" GroupName="PowerTimerAction" Content="Sleep"
-                                     IsChecked="{Binding IsSleepSelected, Mode=TwoWay}" />
-                    </StackPanel>
-                </Border>
+                <!-- Two-column controls: Action selector on the left, time steppers & presets on the right -->
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="120" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                <!-- After how long -->
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                    <TextBlock Text="After" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBox x:Name="HoursBox" Style="{StaticResource TimerNumberBoxStyle}"
-                             Text="{Binding HoursText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="NumberBox_PreviewTextInput" DataObject.Pasting="NumberBox_Pasting"
-                             AutomationProperties.Name="Hours" />
-                    <TextBlock Text="h" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="6,0,12,0" />
-                    <TextBox Style="{StaticResource TimerNumberBoxStyle}"
-                             Text="{Binding MinutesText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="NumberBox_PreviewTextInput" DataObject.Pasting="NumberBox_Pasting"
-                             AutomationProperties.Name="Minutes">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding StartCommand}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
-                    <TextBlock Text="min" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
-                </StackPanel>
+                    <!-- Left: Shut down / Restart / Sleep -->
+                    <Border Grid.Column="0" CornerRadius="12" Padding="6" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}">
+                        <UniformGrid Rows="3">
+                            <RadioButton Style="{StaticResource TimerActionRadioStyle}" GroupName="PowerTimerAction" Content="Shut down"
+                                         IsChecked="{Binding IsShutdownSelected, Mode=TwoWay}" />
+                            <RadioButton Style="{StaticResource TimerActionRadioStyle}" GroupName="PowerTimerAction" Content="Restart"
+                                         IsChecked="{Binding IsRestartSelected, Mode=TwoWay}" />
+                            <RadioButton Style="{StaticResource TimerActionRadioStyle}" GroupName="PowerTimerAction" Content="Sleep"
+                                         IsChecked="{Binding IsSleepSelected, Mode=TwoWay}" />
+                        </UniformGrid>
+                    </Border>
 
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                    <Button Style="{StaticResource PresetButtonStyle}" Content="15m" Command="{Binding PresetCommand}" CommandParameter="15" />
-                    <Button Style="{StaticResource PresetButtonStyle}" Content="30m" Command="{Binding PresetCommand}" CommandParameter="30" />
-                    <Button Style="{StaticResource PresetButtonStyle}" Content="1h" Command="{Binding PresetCommand}" CommandParameter="60" />
-                    <Button Style="{StaticResource PresetButtonStyle}" Content="2h" Command="{Binding PresetCommand}" CommandParameter="120" />
-                </StackPanel>
+                    <!-- Right: hrs / min / sec steppers and quick presets -->
+                    <Border Grid.Column="2" CornerRadius="12" Padding="12" BorderThickness="1"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}">
+                        <StackPanel>
+                            <!-- Steppers + number boxes -->
+                            <Grid HorizontalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Hours -->
+                                <Grid Grid.Column="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center" Margin="0,0,0,7"
+                                            CornerRadius="13" BorderThickness="1" Padding="1"
+                                            Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="−"
+                                                    Command="{Binding DecrementHoursCommand}"
+                                                    ToolTip="Decrease hours" AutomationProperties.Name="Decrease hours" />
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="+"
+                                                    Command="{Binding IncrementHoursCommand}"
+                                                    ToolTip="Increase hours" AutomationProperties.Name="Increase hours" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBox x:Name="HoursBox" Grid.Row="1" Grid.Column="0" Style="{StaticResource TimerNumberBoxStyle}"
+                                             Tag="Hours"
+                                             Text="{Binding HoursText, UpdateSourceTrigger=PropertyChanged}"
+                                             PreviewTextInput="NumberBox_PreviewTextInput" DataObject.Pasting="NumberBox_Pasting"
+                                             LostFocus="NumberBox_LostFocus" PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                             ToolTip="Hours (0–24)" AutomationProperties.Name="Hours">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding StartCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="hrs" FontSize="12.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                </Grid>
+
+                                <!-- Minutes -->
+                                <Grid Grid.Column="2">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center" Margin="0,0,0,7"
+                                            CornerRadius="13" BorderThickness="1" Padding="1"
+                                            Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="−"
+                                                    Command="{Binding DecrementMinutesCommand}"
+                                                    ToolTip="Decrease minutes" AutomationProperties.Name="Decrease minutes" />
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="+"
+                                                    Command="{Binding IncrementMinutesCommand}"
+                                                    ToolTip="Increase minutes" AutomationProperties.Name="Increase minutes" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBox x:Name="MinutesBox" Grid.Row="1" Grid.Column="0" Style="{StaticResource TimerNumberBoxStyle}"
+                                             Tag="Minutes"
+                                             Text="{Binding MinutesText, UpdateSourceTrigger=PropertyChanged}"
+                                             PreviewTextInput="NumberBox_PreviewTextInput" DataObject.Pasting="NumberBox_Pasting"
+                                             LostFocus="NumberBox_LostFocus" PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                             ToolTip="Minutes (0–59)" AutomationProperties.Name="Minutes">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding StartCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="min" FontSize="12.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                </Grid>
+
+                                <!-- Seconds -->
+                                <Grid Grid.Column="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center" Margin="0,0,0,7"
+                                            CornerRadius="13" BorderThickness="1" Padding="1"
+                                            Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="−"
+                                                    Command="{Binding DecrementSecondsCommand}"
+                                                    ToolTip="Decrease seconds" AutomationProperties.Name="Decrease seconds" />
+                                            <Button Style="{StaticResource TimerStepperButtonStyle}" Content="+"
+                                                    Command="{Binding IncrementSecondsCommand}"
+                                                    ToolTip="Increase seconds" AutomationProperties.Name="Increase seconds" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBox x:Name="SecondsBox" Grid.Row="1" Grid.Column="0" Style="{StaticResource TimerNumberBoxStyle}"
+                                             Tag="Seconds"
+                                             Text="{Binding SecondsText, UpdateSourceTrigger=PropertyChanged}"
+                                             PreviewTextInput="NumberBox_PreviewTextInput" DataObject.Pasting="NumberBox_Pasting"
+                                             LostFocus="NumberBox_LostFocus" PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                             ToolTip="Seconds (0–59)" AutomationProperties.Name="Seconds">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding StartCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="sec" FontSize="12.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                </Grid>
+                            </Grid>
+
+                            <!-- Quick Presets -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Style="{StaticResource TimerPresetButtonStyle}" Content="10m"
+                                        Command="{Binding PresetCommand}" CommandParameter="10"
+                                        ToolTip="Set timer to 10 minutes" AutomationProperties.Name="10 minutes" />
+                                <Button Grid.Column="2" Style="{StaticResource TimerPresetButtonStyle}" Content="15m"
+                                        Command="{Binding PresetCommand}" CommandParameter="15"
+                                        ToolTip="Set timer to 15 minutes" AutomationProperties.Name="15 minutes" />
+                                <Button Grid.Column="4" Style="{StaticResource TimerPresetButtonStyle}" Content="30m"
+                                        Command="{Binding PresetCommand}" CommandParameter="30"
+                                        ToolTip="Set timer to 30 minutes" AutomationProperties.Name="30 minutes" />
+                                <Button Grid.Column="6" Style="{StaticResource TimerPresetButtonStyle}" Content="1h"
+                                        Command="{Binding PresetCommand}" CommandParameter="60"
+                                        ToolTip="Set timer to 1 hour" AutomationProperties.Name="1 hour" />
+                                <Button Grid.Column="8" Style="{StaticResource TimerPresetButtonStyle}" Content="2h"
+                                        Command="{Binding PresetCommand}" CommandParameter="120"
+                                        ToolTip="Set timer to 2 hours" AutomationProperties.Name="2 hours" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
                 <TextBlock Text="{Binding InputError}" FontSize="11.5" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
                            Visibility="{Binding InputError, Converter={StaticResource NotNullToVis}}" />
 
-                <Button HorizontalAlignment="Stretch" Padding="16,9" FontSize="13.5" Command="{Binding StartCommand}">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-                            <Setter Property="Content" Value="Start timer" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                    <Setter Property="Content" Value="Replace timer" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <TextBlock Text="Runs while AxePower is open. Closing AxePower cancels it." FontSize="11" TextWrapping="Wrap"
+                <Button Style="{StaticResource TimerStartButtonStyle}" HorizontalAlignment="Stretch" Command="{Binding StartCommand}" />
+
+                <TextBlock Text="Runs while AxePower is open. Closing AxePower cancels it." FontSize="11.5" TextWrapping="Wrap"
                            Foreground="{DynamicResource MutedTextBrush}" Margin="0,10,0,0" />
             </StackPanel>
         </Border>

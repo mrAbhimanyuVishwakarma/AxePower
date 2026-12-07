@@ -83,4 +83,30 @@ public partial class PowerTimerControl : UserControl
         if (e.DataObject.GetData(typeof(string)) is not string text || !text.Trim().All(char.IsDigit))
             e.CancelCommand();
     }
+
+    private void NumberBox_LostFocus(object sender, RoutedEventArgs e) => ViewModel?.NormalizeInputs();
+
+    private void NumberBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (ViewModel is null || sender is not FrameworkElement { Tag: string unit }) return;
+        if (e.Key is not (Key.Up or Key.Down)) return;
+
+        bool up = e.Key == Key.Up;
+        switch (unit)
+        {
+            case "Hours":
+                if (up) ViewModel.IncrementHoursCommand.Execute(null);
+                else ViewModel.DecrementHoursCommand.Execute(null);
+                break;
+            case "Minutes":
+                if (up) ViewModel.IncrementMinutesCommand.Execute(null);
+                else ViewModel.DecrementMinutesCommand.Execute(null);
+                break;
+            case "Seconds":
+                if (up) ViewModel.IncrementSecondsCommand.Execute(null);
+                else ViewModel.DecrementSecondsCommand.Execute(null);
+                break;
+        }
+        e.Handled = true;
+    }
 }

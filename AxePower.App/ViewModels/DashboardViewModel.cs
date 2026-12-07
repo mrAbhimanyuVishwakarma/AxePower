@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -261,7 +262,7 @@ public partial class DashboardViewModel : ObservableObject
             RefreshDisplaySummary();
 
             if (_telemetryService != null)
-                CpuSummary = _telemetryService.CpuName;
+                CpuSummary = FormatCpuSummary(_telemetryService.CpuName);
 
             if (_graphicsDriverService != null)
             {
@@ -284,7 +285,61 @@ public partial class DashboardViewModel : ObservableObject
         var adapter = _graphicsAdapters.FirstOrDefault(a => a.IsDedicated == dedicatedActive)
                       ?? _graphicsAdapters[0];
 
-        GpuSummary = adapter.NameWithMemory;
+        GpuSummary = FormatGpuSummary(adapter);
+    }
+
+    internal static string FormatCpuSummary(string? rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName)) return "Unknown";
+
+        var name = Regex.Replace(rawName, @"\((R|TM|C)\)", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"\s+@\s+.*$", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"\s+\d+-Core\s+Processor\b.*$", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"\s+(?:with|w/)\s+Radeon\b.*$", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"\b(?:CPU|Processor)\b", string.Empty, RegexOptions.IgnoreCase);
+
+        if (name.Contains("Intel", StringComparison.OrdinalIgnoreCase))
+        {
+            name = Regex.Replace(name, @"^\d+(?:st|nd|rd|th)\s+Gen\s+", string.Empty, RegexOptions.IgnoreCase);
+            name = Regex.Replace(name, @"\bCore\b", string.Empty, RegexOptions.IgnoreCase);
+        }
+
+        return Regex.Replace(name, @"\s+", " ").Trim();
+    }
+
+    internal static string FormatGpuSummary(GraphicsAdapterInfo adapter)
+    {
+        if (string.IsNullOrWhiteSpace(adapter.Name)) return "Unknown";
+
+        var name = Regex.Replace(adapter.Name, @"\((R|TM|C)\)", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"\b(?:Laptop GPU|Notebook|Mobile|Max-Q)\b", string.Empty, RegexOptions.IgnoreCase);
+
+        if (adapter.Vendor == GpuVendor.Nvidia)
+        {
+            name = Regex.Replace(name, @"\bGeForce\b", string.Empty, RegexOptions.IgnoreCase);
+            name = Regex.Replace(name, @"\s+", " ").Trim();
+            if (!name.StartsWith("NVIDIA", StringComparison.OrdinalIgnoreCase))
+                name = $"NVIDIA {name}";
+        }
+        else if (adapter.Vendor == GpuVendor.Amd)
+        {
+            name = Regex.Replace(name, @"\bRadeon\s+(?=(?:RX|R[579]|Vega|PRO)\b)", string.Empty, RegexOptions.IgnoreCase);
+            name = Regex.Replace(name, @"\s+", " ").Trim();
+            if (!name.StartsWith("AMD", StringComparison.OrdinalIgnoreCase))
+                name = $"AMD {name}";
+        }
+        else
+        {
+            name = Regex.Replace(name, @"\s+", " ").Trim();
+        }
+
+        if (!adapter.IsDedicated || adapter.VideoMemoryBytes == 0)
+            return name;
+
+        double gb = adapter.VideoMemoryBytes / 1024.0 / 1024.0 / 1024.0;
+        return gb >= 1
+            ? $"{name} {gb:0.#}GB"
+            : $"{name} {adapter.VideoMemoryBytes / 1024.0 / 1024.0:0}MB";
     }
 
     private void UpdateDisks(System.Collections.Generic.List<DiskDriveSnapshot> latest)

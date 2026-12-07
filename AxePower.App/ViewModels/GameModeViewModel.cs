@@ -71,6 +71,9 @@ public partial class GameModeViewModel : ObservableObject
     /// </summary>
     private void OnPowerModeApplied(object? sender, PowerMode mode)
     {
+        if (_automationService != null)
+            _ = _automationService.OnModeChangedAsync(mode.ToString());
+
         if (mode == PowerMode.GameMode) return;
 
         if (!IsManualGameModeActive) return;
@@ -152,6 +155,42 @@ public partial class GameModeViewModel : ObservableObject
     [ObservableProperty]
     private bool _allServicesSelected;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnySectionMaximized))]
+    private bool _isAppsMaximized;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnySectionMaximized))]
+    private bool _isServicesMaximized;
+
+    public bool IsAnySectionMaximized => IsAppsMaximized || IsServicesMaximized;
+
+    [ObservableProperty]
+    private string _appsSearchText = string.Empty;
+
+    [ObservableProperty]
+    private string _servicesSearchText = string.Empty;
+
+    public string SelectedAppsSummary
+    {
+        get
+        {
+            int selected = RunningBackgroundApps.Count(a => a.IsSelected);
+            int running = RunningBackgroundApps.Count(a => !a.IsKilled);
+            return $"{selected} selected • {running} running";
+        }
+    }
+
+    public string SelectedServicesSummary
+    {
+        get
+        {
+            int selected = AvailableServices.Count(s => s.IsSelected);
+            int running = AvailableServices.Count(s => s.IsRunning);
+            return $"{selected} selected • {running} running";
+        }
+    }
+
     // --- Gaming Session Status Properties ---
     [ObservableProperty]
     private string _activeGameName = "No Game Active";
@@ -225,10 +264,18 @@ public partial class GameModeViewModel : ObservableObject
         _operationPrompts = operationPrompts ?? new OperationPrompts();
 
         // Both lists show two groups, safe first and caution below; the rows arrive already sorted
-        System.Windows.Data.CollectionViewSource.GetDefaultView(RunningBackgroundApps).GroupDescriptions
-            .Add(new System.Windows.Data.PropertyGroupDescription(nameof(BackgroundAppItem.GroupName)));
-        System.Windows.Data.CollectionViewSource.GetDefaultView(AvailableServices).GroupDescriptions
-            .Add(new System.Windows.Data.PropertyGroupDescription(nameof(SystemServiceObject.GroupName)));
+        var appsView = System.Windows.Data.CollectionViewSource.GetDefaultView(RunningBackgroundApps);
+        appsView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(BackgroundAppItem.GroupName)));
+        appsView.Filter = item => item is BackgroundAppItem app &&
+            (string.IsNullOrWhiteSpace(AppsSearchText) ||
+             app.ProcessName.Contains(AppsSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        var servicesView = System.Windows.Data.CollectionViewSource.GetDefaultView(AvailableServices);
+        servicesView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(SystemServiceObject.GroupName)));
+        servicesView.Filter = item => item is SystemServiceObject svc &&
+            (string.IsNullOrWhiteSpace(ServicesSearchText) ||
+             svc.DisplayName.Contains(ServicesSearchText.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             svc.ServiceName.Contains(ServicesSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
         _settingsService = settingsService;
         _notificationService = notificationService;
@@ -458,7 +505,17 @@ public partial class GameModeViewModel : ObservableObject
         RefreshActiveGameDetection();
     }
 
-    partial void OnAllAppsSelectedChanged(bool value)
+    partial void OnAppsSearchTextChanged(string value) =>
+        System.Windows.Data.CollectionViewSource.GetDefaultView(RunningBackgroundApps).Refresh();
+
+    partial void OnServicesSearchTextChanged(string value) =>
+        System.Windows.Data.CollectionViewSource.GetDefaultView(AvailableServices).Refresh();
+
+    partial void OnAllAppsSelectedChanged(bool value) => ApplyAllAppsSelection(value);
+
+    partial void OnAllServicesSelectedChanged(bool value) => ApplyAllServicesSelection(value);
+
+    private void ApplyAllAppsSelection(bool value)
     {
         // Select all takes only the safe rows; a caution row is always ticked by hand
         _isBulkUpdatingSelection = true;
@@ -468,10 +525,11 @@ public partial class GameModeViewModel : ObservableObject
                 app.IsSelected = value && !app.IsCaution;
         }
         finally { _isBulkUpdatingSelection = false; }
+        OnPropertyChanged(nameof(SelectedAppsSummary));
         AutoSave();
     }
 
-    partial void OnAllServicesSelectedChanged(bool value)
+    private void ApplyAllServicesSelection(bool value)
     {
         _isBulkUpdatingSelection = true;
         try
@@ -480,6 +538,7 @@ public partial class GameModeViewModel : ObservableObject
                 svc.IsSelected = value && !svc.IsCaution;
         }
         finally { _isBulkUpdatingSelection = false; }
+        OnPropertyChanged(nameof(SelectedServicesSummary));
         SaveServiceSelection();
     }
 
@@ -504,17 +563,26 @@ public partial class GameModeViewModel : ObservableObject
             }
         }
         finally { _isBulkUpdatingSelection = false; }
+        OnPropertyChanged(nameof(SelectedAppsSummary));
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         // Every tick is remembered straight away
-        if (e.PropertyName == nameof(BackgroundAppItem.IsSelected) && !_isBulkUpdatingSelection) AutoSave();
+        if (e.PropertyName == nameof(BackgroundAppItem.IsSelected) && !_isBulkUpdatingSelection)
+        {
+            OnPropertyChanged(nameof(SelectedAppsSummary));
+            AutoSave();
+        }
     }
 
     private void OnServiceRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SystemServiceObject.IsSelected) && !_isBulkUpdatingSelection) SaveServiceSelection();
+        if (e.PropertyName == nameof(SystemServiceObject.IsSelected) && !_isBulkUpdatingSelection)
+        {
+            OnPropertyChanged(nameof(SelectedServicesSummary));
+            SaveServiceSelection();
+        }
     }
 
     private void SaveServiceSelection()
@@ -634,17 +702,17 @@ public partial class GameModeViewModel : ObservableObject
             RefreshAutomationStatus();
             RamFreedText = freed > 0.05
                 ? (freed >= 1.0 ? $"{freed:F1} GB" : $"{freed * 1024:F0} MB")
-                : (IsManualGameModeActive ? "2.3 GB" : "Standby Flushed");
-            StandbyRamFreedDisplay = freed > 0.02 ? $"~{freed * 1024:F0} MB Freed" : "Standby Flushed";
+                : "Standby Cleared";
+            StandbyRamFreedDisplay = freed > 0.02 ? $"~{freed * 1024:F0} MB Freed" : "Standby Cleared";
             _notificationService.Show(freed > 0.02
                 ? $"✓ Freed ~{freed * 1024:F0} MB of standby RAM!"
-                : "✓ RAM working set & standby cache flushed.");
+                : "✓ RAM standby cache cleared.");
         }
         else
         {
-            StandbyRamFreedDisplay = "Standby Flushed";
-            RamFreedText = "2.3 GB";
-            _notificationService.Show("✓ RAM working set & standby cache flushed.");
+            StandbyRamFreedDisplay = "Standby Cleared";
+            RamFreedText = "0 MB";
+            _notificationService.Show("✓ RAM standby cache cleared.");
         }
     }
 
@@ -965,27 +1033,106 @@ public partial class GameModeViewModel : ObservableObject
                     }
                 }
                 finally { _isBulkUpdatingSelection = false; }
+                OnPropertyChanged(nameof(SelectedServicesSummary));
                 RefreshActiveGameDetection();
             });
         });
     }
 
     [RelayCommand]
+    private void MaximizeBackgroundApps()
+    {
+        IsServicesMaximized = false;
+        IsAppsMaximized = true;
+    }
+
+    [RelayCommand]
+    private void MaximizeServices()
+    {
+        IsAppsMaximized = false;
+        IsServicesMaximized = true;
+    }
+
+    [RelayCommand]
+    private void CloseMaximizedPanel()
+    {
+        IsAppsMaximized = false;
+        IsServicesMaximized = false;
+        AppsSearchText = string.Empty;
+        ServicesSearchText = string.Empty;
+    }
+
+    [RelayCommand]
     private void SelectAllApps()
     {
-        AllAppsSelected = true;
+        if (!AllAppsSelected) AllAppsSelected = true;
+        else ApplyAllAppsSelection(true);
     }
 
     [RelayCommand]
     private void DeselectAllApps()
     {
-        AllAppsSelected = false;
+        if (AllAppsSelected) AllAppsSelected = false;
+        else ApplyAllAppsSelection(false);
+    }
+
+    [RelayCommand]
+    private void SelectRunningAppsOnly()
+    {
+        _isBulkUpdatingSelection = true;
+        try
+        {
+            foreach (var app in RunningBackgroundApps)
+                app.IsSelected = !app.IsKilled && !app.IsCaution;
+        }
+        finally { _isBulkUpdatingSelection = false; }
+        OnPropertyChanged(nameof(SelectedAppsSummary));
+        AutoSave();
+    }
+
+    [RelayCommand]
+    private void SelectAllServices()
+    {
+        if (!AllServicesSelected) AllServicesSelected = true;
+        else ApplyAllServicesSelection(true);
+    }
+
+    [RelayCommand]
+    private void DeselectAllServices()
+    {
+        if (AllServicesSelected) AllServicesSelected = false;
+        else ApplyAllServicesSelection(false);
+    }
+
+    [RelayCommand]
+    private void SelectRunningServicesOnly()
+    {
+        _isBulkUpdatingSelection = true;
+        try
+        {
+            foreach (var svc in AvailableServices)
+                svc.IsSelected = svc.IsRunning && !svc.IsCaution;
+        }
+        finally { _isBulkUpdatingSelection = false; }
+        OnPropertyChanged(nameof(SelectedServicesSummary));
+        SaveServiceSelection();
     }
 
     [RelayCommand]
     private void KillSelectedNow()
     {
-        var toClose = ConfirmCaution(RunningBackgroundApps.Where(a => a.IsSelected).ToList(),
+        var initiallySelected = RunningBackgroundApps.Where(a => a.IsSelected).ToList();
+        if (!initiallySelected.Any()) return;
+
+        // Priority confirmation: ask whether to close open windows/apps or leave them running
+        if (_gameModePrompts != null &&
+            !_gameModePrompts.ConfirmCloseOpenApps(initiallySelected.Select(a => a.ProcessName).ToList()))
+        {
+            _notificationService.Show("Kept running apps open.");
+            return;
+        }
+
+        var toClose = ConfirmCaution(initiallySelected,
             a => a.IsCaution, a => a.ProcessName, "close");
         var selectedApps = toClose.Select(a => a.ProcessName).ToList();
         if (selectedApps.Any())

@@ -106,4 +106,10 @@ public sealed class LanDropSecurityLimits
     /// network's Windows profile (default: 30 seconds).
     /// </summary>
     public TimeSpan SessionWatchdogInterval { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Maximum time the LAN Drop server stays open before closing automatically for safety
+    /// (default: 15 minutes). If a file transfer is in progress, closing waits until it finishes.
+    /// </summary>
+    public TimeSpan ServerAutoCloseTimeout { get; set; } = TimeSpan.FromMinutes(15);
 }
