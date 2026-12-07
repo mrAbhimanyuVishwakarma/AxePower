@@ -81,6 +81,56 @@ public sealed partial class InstalledApplicationViewModel : ObservableObject
 
     public bool IsProtected    => Application.IsProtected;
     public bool IsBroken       => Application.UninstallerKind == UninstallerKind.BrokenEntry;
+    public bool IsStoreApp     => ApplicationTypeLabel == "AppX";
+    public bool IsVerifiedKind => !IsBroken && !IsStoreApp && Application.UninstallerKind != UninstallerKind.Unknown;
+    public bool IsCertified    => Application.CertificateStatus == CertificateStatus.Verified;
+
+    public string CertificateDisplay => Application.CertificateStatus switch
+    {
+        CertificateStatus.Verified   => "Verified",
+        CertificateStatus.Unverified => "Unverified",
+        _                            => "Not found",
+    };
+
+    public string StartupDisplay => Application.HasStartup ? "Yes" : "No";
+
+    internal void NotifyCertificateUpdated()
+    {
+        OnPropertyChanged(nameof(CertificateDisplay));
+        OnPropertyChanged(nameof(IsCertified));
+    }
+
+    /// <summary>Alphabetical group header ('A'..'Z' or '#') for grouped DataGrid display.</summary>
+    public string AlphabetGroup
+    {
+        get
+        {
+            var trimmed = DisplayName.TrimStart();
+            if (trimmed.Length == 0) return "#";
+            var ch = char.ToUpperInvariant(trimmed[0]);
+            return ch is >= 'A' and <= 'Z' ? ch.ToString() : "#";
+        }
+    }
+
+    public string InstallLocationDisplay => Application.InstallLocation;
+
+    public string RegistryKeyName
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(Application.RegistryKeyPath)) return string.Empty;
+            var trimmed = Application.RegistryKeyPath.TrimEnd('\\');
+            var idx = trimmed.LastIndexOf('\\');
+            return idx >= 0 && idx + 1 < trimmed.Length ? trimmed[(idx + 1)..] : trimmed;
+        }
+    }
+
+    public string UninstallCommandDisplay => !string.IsNullOrEmpty(Application.QuietUninstallString)
+        ? Application.QuietUninstallString
+        : Application.UninstallString;
+
+    public string SystemComponentDisplay => Application.IsSystemComponent ? "Yes" : "No";
+    public string ProtectedDisplay       => Application.IsProtected ? "Yes" : "No";
 
     /// <summary>Kept for the row style trigger: broken entries were called "orphaned".</summary>
     public bool IsOrphaned     => IsBroken;
@@ -104,3 +154,13 @@ public sealed partial class InstalledApplicationViewModel : ObservableObject
         }
     }
 }
+
+/// <summary>One proportional tile in the Uninstaller footer treemap.</summary>
+public sealed record TreemapTileViewModel(
+    InstalledApplicationViewModel App,
+    double X,
+    double Y,
+    double Width,
+    double Height,
+    string FillHex,
+    string ToolTipText);

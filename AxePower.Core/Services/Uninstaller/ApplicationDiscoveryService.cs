@@ -70,6 +70,8 @@ public sealed partial class ApplicationDiscoveryService : IApplicationDiscoveryS
         foreach (var app in results)
             app.IsProtected = _protection.IsApplicationProtected(app);
 
+        StartupLinkDetector.PopulateStartupFlags(results);
+
         // Broken entries at the bottom, then by name
         return results
             .OrderBy(a => a.IsBrokenEntry ? 1 : 0)

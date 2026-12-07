@@ -12,34 +12,55 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
-        <!-- Row style for broken / protected apps -->
+        <!-- Row style for BCU-style dark-theme category highlights -->
         <Style x:Key="AppRowStyle" TargetType="DataGridRow">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsCertified}" Value="True"/>
+                        <Condition Binding="{Binding DataContext.HighlightCertifiedUninstallers, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#1410B981"/>
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsStoreApp}" Value="True"/>
+                        <Condition Binding="{Binding DataContext.HighlightStoreApps, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#1606B6D4"/>
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsBroken}" Value="True"/>
+                        <Condition Binding="{Binding DataContext.HighlightBrokenEntries, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="#1CEF4444"/>
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsBroken}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsProtected}" Value="True">
-                    <Setter Property="Opacity" Value="0.55"/>
+                    <Setter Property="Opacity" Value="0.58"/>
                 </DataTrigger>
-                <Trigger Property="IsSelected" Value="True">
+                <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
                 </Trigger>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#2A3B82F6"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="DataGridColumnHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="8,8"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
         </Style>
 
@@ -49,12 +70,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DataGridCell">
-                        <Border Padding="8,6" Background="{TemplateBinding Background}">
+                        <Border Padding="8,3" Background="{TemplateBinding Background}">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <Style x:Key="SidebarGroupHeaderStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,10,0,5"/>
+        </Style>
+
+        <Style x:Key="SidebarCheckBoxStyle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,3"/>
         </Style>
 
         <!-- Desktop programs / Windows Apps switch. -->
@@ -148,66 +182,73 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>  <!-- Header -->
             <RowDefinition Height="Auto"/>  <!-- Toolbar -->
-            <RowDefinition Height="Auto"/>  <!-- Search + Filters -->
             <RowDefinition Height="Auto"/>  <!-- Status / progress -->
-            <RowDefinition Height="*"/>     <!-- Main content -->
+            <RowDefinition Height="*"/>     <!-- Sidebar + Main DataGrid -->
+            <RowDefinition Height="Auto"/>  <!-- BCU-style status footer -->
             <RowDefinition Height="Auto"/>  <!-- Results + leftover review -->
         </Grid.RowDefinitions>
 
-        <!-- ─── Header ─────────────────────────────────────────────────────── -->
-        <StackPanel Grid.Row="0" Margin="40,24,40,16">
-            <TextBlock Text="🗑️ Uninstaller" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-            <TextBlock Text="Remove applications, verify they are gone, and clean their leftovers safely." FontSize="13.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+        <!-- ─── Header (compact inline title + section tabs) ───────────────── -->
+        <Grid Grid.Row="0" Margin="32,12,32,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="🗑️ Uninstaller" FontSize="16" FontWeight="Bold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       VerticalAlignment="Center" Margin="0,0,14,0"/>
 
-            <WrapPanel Margin="0,16,0,0">
+            <WrapPanel Grid.Column="1" VerticalAlignment="Center">
                 <RadioButton Style="{StaticResource AppSectionTabStyle}"
+                             Padding="11,5"
                              IsChecked="{Binding IsDesktopSection, Mode=OneWay}"
                              Command="{Binding SelectAppSectionCommand}"
                              CommandParameter="Desktop"
-                             Margin="0,0,8,0"
+                             Margin="0,0,6,0"
                              AutomationProperties.Name="Desktop application uninstaller">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,8,0"
+                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                        <TextBlock Text="Uninstaller" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock Text="Uninstaller" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
                     </StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource AppSectionTabStyle}"
+                             Padding="11,5"
                              IsChecked="{Binding IsWindowsAppsSection, Mode=OneWay}"
                              Command="{Binding SelectAppSectionCommand}"
                              CommandParameter="WindowsApps"
-                             Margin="0,0,8,0"
+                             Margin="0,0,6,0"
                              AutomationProperties.Name="Windows Store applications">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,8,0"
+                        <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                        <TextBlock Text="Windows Apps" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock Text="Windows Apps" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
                     </StackPanel>
                 </RadioButton>
                 <Button x:Name="BcUninstallerShortcut" Style="{DynamicResource SecondaryButtonStyle}"
-                        Command="{Binding OpenBcUninstallerCommand}" Padding="16,9" FontSize="13" FontWeight="SemiBold"
+                        Command="{Binding OpenBcUninstallerCommand}" Padding="11,5" FontSize="12" FontWeight="SemiBold"
                         ToolTip="Open Bulk Crap Uninstaller" AutomationProperties.Name="Open BCUninstaller">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,8,0"/>
-                        <TextBlock Text="BCUninstaller"/>
+                        <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="BCUninstaller" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </WrapPanel>
-        </StackPanel>
+        </Grid>
 
-        <!-- ─── Toolbar ────────────────────────────────────────────────────── -->
-        <Border Grid.Row="1" Padding="40,0,40,0">
+        <!-- ─── Toolbar (BCU-style compact action bar) ──────────────────────── -->
+        <Border Grid.Row="1" Padding="32,0,32,2">
             <WrapPanel Orientation="Horizontal">
                 <Button Style="{DynamicResource SecondaryButtonStyle}"
                         Command="{Binding RefreshCommand}"
-                        ToolTip="Rediscover all installed applications"
+                        ToolTip="Reload uninstallers"
                         AutomationProperties.Name="Refresh application list"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Reload" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
 
@@ -215,7 +256,7 @@
                         Command="{Binding SelectAllCommand}"
                         ToolTip="Select every removable application shown"
                         AutomationProperties.Name="Select all applications"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <TextBlock Text="Select All"/>
                 </Button>
 
@@ -223,7 +264,7 @@
                         Command="{Binding SelectNoneCommand}"
                         ToolTip="Clear all selections"
                         AutomationProperties.Name="Select no applications"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <TextBlock Text="Select None"/>
                 </Button>
 
@@ -231,20 +272,31 @@
                         Command="{Binding UninstallSelectedCommand}"
                         ToolTip="Uninstall the checked applications, one after another"
                         AutomationProperties.Name="Uninstall selected applications"
-                        Padding="20,8" FontSize="13" Margin="0,0,8,8">
+                        Padding="12,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="Uninstall Selected" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Uninstall" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Style="{DynamicResource SecondaryButtonStyle}"
+                        Command="{Binding UninstallSelectedQuietlyCommand}"
+                        ToolTip="Uninstall checked applications quietly (silent switches where supported)"
+                        AutomationProperties.Name="Uninstall selected applications quietly"
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Uninstall quietly" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
 
                 <Button Style="{DynamicResource SecondaryButtonStyle}"
                         Command="{Binding ScanLeftoversForSelectedCommand}"
-                        ToolTip="Scan for leftovers of the application shown in the details panel"
+                        ToolTip="Scan for leftovers of the selected application"
                         AutomationProperties.Name="Scan for leftovers"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE7C3;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE7C3;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Scan Leftovers" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -253,9 +305,9 @@
                         Command="{Binding ToggleHistoryCommand}"
                         ToolTip="Past sessions, logs, backups and restore"
                         AutomationProperties.Name="Open uninstall history"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock Text="History" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -264,9 +316,9 @@
                         Command="{Binding ToggleSettingsCommand}"
                         ToolTip="Uninstaller settings"
                         AutomationProperties.Name="Open Uninstaller settings"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Settings" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -276,141 +328,196 @@
                         Visibility="{Binding IsCancellable, Converter={StaticResource BoolToVis}}"
                         ToolTip="Stop after the current app"
                         AutomationProperties.Name="Cancel the running operation"
-                        Padding="16,8" FontSize="13" MinWidth="90" Margin="0,0,8,8">
+                        Padding="10,5" FontSize="12" Margin="0,0,5,4">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
                         <TextBlock Text="Cancel" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </WrapPanel>
         </Border>
 
-        <!-- ─── Search + Filters ──────────────────────────────────────────── -->
-        <Border Grid.Row="2" Padding="40,8,40,0">
+        <!-- ─── Status + progress ─────────────────────────────────────────── -->
+        <Border Grid.Row="2" Padding="32,2,32,4"
+                Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVis}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
-                <!-- Search box -->
-                <Border Grid.Column="0"
-                        Width="420"
-                        Height="38"
-                        HorizontalAlignment="Left"
-                        Background="{DynamicResource ElevatedCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource CardBorderBrush}"
-                        BorderThickness="1" CornerRadius="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets"
-                                   FontSize="14" Foreground="{DynamicResource MutedTextBrush}"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
-                        <TextBox Grid.Column="1"
-                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{DynamicResource PrimaryTextBrush}"
-                                 CaretBrush="{DynamicResource PrimaryTextBrush}"
-                                 FontSize="14" Padding="10,0"
-                                 VerticalContentAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 AutomationProperties.Name="Search applications">
-                            <TextBox.Style>
-                                <Style TargetType="TextBox">
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="TextBox">
-                                                <Grid>
-                                                    <TextBlock x:Name="Placeholder"
-                                                               Text="Search applications..."
-                                                               Foreground="{DynamicResource MutedTextBrush}"
-                                                               FontSize="14"
-                                                               Margin="10,0,0,0"
-                                                               VerticalAlignment="Center"
-                                                               IsHitTestVisible="False"
-                                                               Visibility="Collapsed"/>
-                                                    <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="Text" Value="">
-                                                        <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </TextBox.Style>
-                        </TextBox>
-                    </Grid>
-                </Border>
-
+                <ProgressBar Height="5" Minimum="0" Maximum="100"
+                             Value="{Binding CurrentProgress.ProgressPercent, Mode=OneWay}"
+                             Foreground="{DynamicResource AccentBrush}"
+                             Background="{DynamicResource CardBorderBrush}" BorderThickness="0"
+                             AutomationProperties.Name="Uninstall progress"/>
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" FontSize="11.5"
+                           Foreground="{DynamicResource MutedTextBrush}">
+                    <Run Text="{Binding CurrentProgress.CompletedCount, Mode=OneWay}"/>
+                    <Run Text="/"/>
+                    <Run Text="{Binding CurrentProgress.TotalCount, Mode=OneWay}"/>
+                    <Run Text="·"/>
+                    <Run Text="{Binding CurrentProgress.Phase, Mode=OneWay}"/>
+                </TextBlock>
             </Grid>
         </Border>
 
-        <!-- ─── Status + progress ─────────────────────────────────────────── -->
-        <Border Grid.Row="3" Padding="40,10,40,0">
-            <StackPanel>
-                <Grid>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   FontSize="13" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Margin="16,0,0,0"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                   FontSize="13"
-                                   Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                            <Run Text="&#xE895;" FontFamily="Segoe MDL2 Assets"/>
-                            <Run Text=" Scanning..."/>
-                        </TextBlock>
-                        <Border Style="{StaticResource BadgeBorderStyle}" Margin="16,0,0,0" Background="#1AF59E0B"
-                                Visibility="{Binding DryRunMode, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Dry run: nothing is changed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
-                        </Border>
-                    </StackPanel>
-                    <TextBlock HorizontalAlignment="Right"
-                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13"
-                               Visibility="{Binding IsSelectedCountVisible, Converter={StaticResource BoolToVis}}">
-                        <Run Text="{Binding SelectedCount, Mode=OneWay}"/>
-                        <Run Text="selected of"/>
-                        <Run Text="{Binding AppCount, Mode=OneWay}"/>
-                    </TextBlock>
-                </Grid>
-                <Grid Margin="0,8,0,0" Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVis}}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <ProgressBar Height="6" Minimum="0" Maximum="100"
-                                 Value="{Binding CurrentProgress.ProgressPercent, Mode=OneWay}"
-                                 Foreground="{DynamicResource AccentBrush}"
-                                 Background="{DynamicResource CardBorderBrush}" BorderThickness="0"
-                                 AutomationProperties.Name="Uninstall progress"/>
-                    <TextBlock Grid.Column="1" Margin="12,0,0,0" FontSize="12"
-                               Foreground="{DynamicResource MutedTextBrush}">
-                        <Run Text="{Binding CurrentProgress.CompletedCount, Mode=OneWay}"/>
-                        <Run Text="/"/>
-                        <Run Text="{Binding CurrentProgress.TotalCount, Mode=OneWay}"/>
-                        <Run Text="·"/>
-                        <Run Text="{Binding CurrentProgress.Phase, Mode=OneWay}"/>
-                    </TextBlock>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- ─── Main Content Area ─────────────────────────────────────────── -->
-        <Grid Grid.Row="4" Margin="40,12,40,16">
+        <!-- ─── Main Content Area (Collapsible Left Filter Rail + Grouped DataGrid) ────── -->
+        <Grid Grid.Row="3" Margin="32,4,32,8">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Application DataGrid -->
+            <!-- Collapsed Filter Strip -->
             <Border Grid.Column="0"
+                    Width="36"
                     Background="{DynamicResource CardBackgroundBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
-                    BorderThickness="1" CornerRadius="16">
+                    BorderThickness="1" CornerRadius="12" Padding="4" Margin="0,0,10,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFilterSidebarOpen}" Value="False">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Button Command="{Binding ToggleFilterSidebarCommand}"
+                        Style="{DynamicResource SecondaryButtonStyle}"
+                        Width="26" Height="28" Padding="0"
+                        VerticalAlignment="Top" Margin="0,4,0,0"
+                        ToolTip="Show search and filters"
+                        AutomationProperties.Name="Show search and filters">
+                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+            </Border>
+
+            <!-- Left Filter & View Settings Sidebar (default open) -->
+            <Border Grid.Column="0"
+                    Width="245"
+                    Background="{DynamicResource CardBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,10,0"
+                    Visibility="{Binding IsFilterSidebarOpen, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="SEARCH" Style="{StaticResource SidebarGroupHeaderStyle}" Margin="0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Command="{Binding ToggleFilterSidebarCommand}"
+                                    Style="{DynamicResource SecondaryButtonStyle}"
+                                    Width="24" Height="24" Padding="0"
+                                    ToolTip="Collapse search and filters"
+                                    AutomationProperties.Name="Collapse search and filters">
+                                <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            </Button>
+                        </Grid>
+                        <Border Height="32"
+                                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1" CornerRadius="6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <TextBox Grid.Column="1"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent" BorderThickness="0"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                                         FontSize="12.5" Padding="6,0"
+                                         VerticalContentAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="Search applications">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="TextBox">
+                                                        <Grid>
+                                                            <TextBlock x:Name="Placeholder"
+                                                                       Text="Search..."
+                                                                       Foreground="{DynamicResource MutedTextBrush}"
+                                                                       FontSize="12.5"
+                                                                       Margin="6,0,0,0"
+                                                                       VerticalAlignment="Center"
+                                                                       IsHitTestVisible="False"
+                                                                       Visibility="Collapsed"/>
+                                                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="Text" Value="">
+                                                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="Comparison method" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,3"/>
+                        <ComboBox ItemsSource="{Binding SearchMatchModes}"
+                                  SelectedItem="{Binding SearchMatchMode, Mode=TwoWay}"
+                                  MinHeight="34" Padding="8,4" VerticalContentAlignment="Center" FontSize="12"/>
+
+                        <TextBlock Text="Target property" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,3"/>
+                        <ComboBox ItemsSource="{Binding SearchTargetProperties}"
+                                  SelectedItem="{Binding SearchTargetProperty, Mode=TwoWay}"
+                                  MinHeight="34" Padding="8,4" VerticalContentAlignment="Center" FontSize="12"/>
+
+                        <CheckBox Content="Invert results" IsChecked="{Binding InvertResults, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}" Margin="0,8,0,2"/>
+
+                        <TextBlock Text="FILTERING" Style="{StaticResource SidebarGroupHeaderStyle}"/>
+                        <CheckBox Content="Hide published by Microsoft" IsChecked="{Binding HideMicrosoft, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show Windows Store apps" IsChecked="{Binding ShowStoreAppsInList, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show system components" IsChecked="{Binding ShowSystemComponents, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show updates" IsChecked="{Binding ShowUpdates, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show protected items" IsChecked="{Binding ShowProtectedApplications, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show broken entries" IsChecked="{Binding ShowBrokenEntries, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+
+                        <TextBlock Text="LIST VIEW SETTINGS" Style="{StaticResource SidebarGroupHeaderStyle}"/>
+                        <CheckBox Content="Select using checkboxes" IsChecked="{Binding ShowCheckboxes, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Show items in groups" IsChecked="{Binding GroupByLetter, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Highlight certified uninstallers" IsChecked="{Binding HighlightCertifiedUninstallers, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Highlight broken entries" IsChecked="{Binding HighlightBrokenEntries, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                        <CheckBox Content="Highlight Store apps" IsChecked="{Binding HighlightStoreApps, Mode=TwoWay}"
+                                  Style="{StaticResource SidebarCheckBoxStyle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Application DataGrid -->
+            <Border Grid.Column="1"
+                    Background="{DynamicResource CardBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1" CornerRadius="12" ClipToBounds="True">
                 <DataGrid x:Name="AppGrid"
                           ItemsSource="{Binding ApplicationsView}"
                           SelectedItem="{Binding SelectedApplication, Mode=TwoWay}"
@@ -420,16 +527,15 @@
                           CanUserResizeRows="False"
                           CanUserSortColumns="True"
                           SelectionMode="Single"
-                          GridLinesVisibility="All"
+                          GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
-                          VerticalGridLinesBrush="{DynamicResource CardBorderBrush}"
                           RowStyle="{StaticResource AppRowStyle}"
                           ColumnHeaderStyle="{StaticResource DataGridColumnHeaderStyle}"
                           Background="Transparent"
                           BorderThickness="0"
                           RowBackground="Transparent"
                           AlternatingRowBackground="Transparent"
-                          RowHeight="42"
+                          RowHeight="28"
                           HeadersVisibility="Column"
                           Margin="0"
                           VirtualizingPanel.IsVirtualizing="True"
@@ -440,13 +546,41 @@
                           ScrollViewer.PanningMode="Both"
                           AutomationProperties.Name="Installed applications list">
 
+                    <DataGrid.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.ContainerStyle>
+                                <Style TargetType="{x:Type GroupItem}">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                <Expander IsExpanded="True" BorderThickness="0" Background="Transparent">
+                                                    <Expander.Header>
+                                                        <StackPanel Orientation="Horizontal" Margin="4,4,0,2">
+                                                            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold"
+                                                                       Foreground="{DynamicResource AccentBrush}"/>
+                                                            <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}" FontSize="11"
+                                                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Expander.Header>
+                                                    <ItemsPresenter/>
+                                                </Expander>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </GroupStyle.ContainerStyle>
+                        </GroupStyle>
+                    </DataGrid.GroupStyle>
+
                     <DataGrid.Columns>
                         <!-- Checkbox column -->
-                        <DataGridTemplateColumn Width="48" CanUserSort="False">
+                        <DataGridTemplateColumn Width="34" CanUserSort="False">
                             <DataGridTemplateColumn.HeaderTemplate>
                                 <DataTemplate>
                                     <CheckBox IsChecked="{Binding DataContext.IsAllSelected,
                                                 RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                              Visibility="{Binding DataContext.ShowCheckboxes,
+                                                RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource BoolToVis}}"
                                               AutomationProperties.Name="Select all shown applications"
                                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </DataTemplate>
@@ -455,166 +589,162 @@
                                 <DataTemplate>
                                     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsEnabled="{Binding CanUninstall}"
+                                              Visibility="{Binding DataContext.ShowCheckboxes,
+                                                RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource BoolToVis}}"
                                               AutomationProperties.Name="{Binding DisplayName}"
-                                              VerticalAlignment="Center" HorizontalAlignment="Center"
-                                              Margin="8,0"/>
+                                              VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- Name + application type -->
-                        <DataGridTemplateColumn Header="Application" Width="2*" MinWidth="220"
-                                                SortMemberPath="DisplayName" SortDirection="Ascending">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="8,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
+                        <!-- Name -->
+                        <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}"
+                                            SortMemberPath="DisplayName" SortDirection="Ascending"
+                                            Width="220" MinWidth="150">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                    <Setter Property="FontWeight" Value="Medium"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
 
-                                        <TextBlock Grid.Column="0"
-                                                   Text="{Binding DisplayName}"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}"
-                                                   FontWeight="Medium"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"/>
-
-                                        <Border Grid.Column="1"
-                                                CornerRadius="4"
-                                                Padding="6,2"
-                                                Margin="10,0,0,0"
-                                                VerticalAlignment="Center"
-                                                ToolTip="{Binding KindLabel}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding ApplicationTypeLabel}" Value="MSI">
-                                                            <Setter Property="Background" Value="#1A3B82F6"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding ApplicationTypeLabel}" Value="AppX">
-                                                            <Setter Property="Background" Value="#1A10B981"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding ApplicationTypeLabel}" Value="Broken">
-                                                            <Setter Property="Background" Value="#1AEF4444"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding ApplicationTypeDisplayLabel}" FontSize="11" FontWeight="SemiBold">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding ApplicationTypeLabel}" Value="Broken">
-                                                                <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <!-- Size -->
-                        <DataGridTextColumn Header="Size" Binding="{Binding DisplaySize}"
-                                            SortMemberPath="EstimatedSizeKb" Width="90">
+                        <!-- Publisher -->
+                        <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}"
+                                            SortMemberPath="Publisher" Width="150" MinWidth="100">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Setter Property="FontSize" Value="12"/>
-                                    <Setter Property="Padding" Value="8,6"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Certificate -->
+                        <DataGridTextColumn Header="Certificate" Binding="{Binding CertificateDisplay}"
+                                            SortMemberPath="CertificateDisplay" Width="90">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Setter Property="FontSize" Value="12"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
                         <!-- Version -->
                         <DataGridTextColumn Header="Version" Binding="{Binding Version}" SortMemberPath="Version"
-                                            Width="110">
+                                            Width="90">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Setter Property="FontSize" Value="12"/>
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    <Setter Property="Padding" Value="8,6"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- Architecture -->
-                        <DataGridTextColumn Header="Type" Binding="{Binding ArchitectureDisplayLabel}"
-                                            SortMemberPath="ArchitectureSortKey" Width="75">
+                        <!-- Size -->
+                        <DataGridTextColumn Header="Size" Binding="{Binding DisplaySize}"
+                                            SortMemberPath="EstimatedSizeKb" Width="78">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Setter Property="FontSize" Value="12"/>
-                                    <Setter Property="Padding" Value="8,6"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- Install date -->
-                        <DataGridTextColumn Header="Install Date" Binding="{Binding DisplayInstallDate}"
-                                            SortMemberPath="InstallDateSortKey" Width="115">
+                        <!-- Startup -->
+                        <DataGridTextColumn Header="Startup" Binding="{Binding StartupDisplay}"
+                                            SortMemberPath="StartupDisplay" Width="65">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Setter Property="FontSize" Value="12"/>
-                                    <Setter Property="Padding" Value="8,6"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- Company -->
-                        <DataGridTextColumn Header="Company" Binding="{Binding Publisher}"
-                                            SortMemberPath="Publisher" Width="1.3*" MinWidth="130">
+                        <!-- Install Location -->
+                        <DataGridTextColumn Header="Install Location" Binding="{Binding InstallLocationDisplay}"
+                                            SortMemberPath="InstallLocationDisplay" Width="210">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="FontSize" Value="11.5"/>
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    <Setter Property="Padding" Value="8,6"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- Status badge -->
-                        <DataGridTemplateColumn Header="Status" Width="95" SortMemberPath="StatusLabel">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12" Padding="8,6">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding StatusLabel}" Value="Running">
-                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding StatusLabel}" Value="Broken">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding StatusLabel}" Value="Protected">
-                                                        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
+                        <!-- Uninstaller Kind -->
+                        <DataGridTextColumn Header="Uninstaller Kind" Binding="{Binding KindLabel}"
+                                            SortMemberPath="KindLabel" Width="135">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- System Component -->
+                        <DataGridTextColumn Header="System Component" Binding="{Binding SystemComponentDisplay}"
+                                            SortMemberPath="SystemComponentDisplay" Width="115">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Protected -->
+                        <DataGridTextColumn Header="Protected" Binding="{Binding ProtectedDisplay}"
+                                            SortMemberPath="ProtectedDisplay" Width="75">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Registry Key -->
+                        <DataGridTextColumn Header="Registry key" Binding="{Binding RegistryKeyName}"
+                                            SortMemberPath="RegistryKeyName" Width="160">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                    <Setter Property="FontSize" Value="11.5"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Uninstall Command -->
+                        <DataGridTextColumn Header="Uninstall command" Binding="{Binding UninstallCommandDisplay}"
+                                            SortMemberPath="UninstallCommandDisplay" Width="220">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                    <Setter Property="FontSize" Value="11.5"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
 
             <!-- Loading overlay -->
-            <Border Grid.Column="0"
+            <Border Grid.Column="1"
                     Background="#AA090A0D"
-                    CornerRadius="16"
+                    CornerRadius="12"
                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"
                     IsHitTestVisible="{Binding IsLoading}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -629,7 +759,7 @@
             </Border>
 
             <!-- ── Right panel: details / settings / history ─────────────── -->
-            <Grid Grid.Column="0" Width="380" HorizontalAlignment="Right" Panel.ZIndex="4">
+            <Grid Grid.Column="1" Width="380" HorizontalAlignment="Right" Panel.ZIndex="4">
 
                 <!-- Details -->
                 <Border Background="{DynamicResource CardBackgroundBrush}"
@@ -952,6 +1082,45 @@
                 </Border>
             </Grid>
         </Grid>
+
+        <!-- ─── Status Footer (BCU-style bottom bar) ─────────────────────── -->
+        <Border Grid.Row="4"
+                Background="{DynamicResource CardBackgroundBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1" CornerRadius="8"
+                Margin="32,0,32,10" Padding="12,6">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Margin="14,0,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="12"
+                               Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                        <Run Text="&#xE895;" FontFamily="Segoe MDL2 Assets"/>
+                        <Run Text=" Scanning..."/>
+                    </TextBlock>
+                    <Border Style="{StaticResource BadgeBorderStyle}" Margin="14,0,0,0" Background="#1AF59E0B"
+                            Visibility="{Binding DryRunMode, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Dry run: nothing is changed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"
+                               Visibility="{Binding IsSelectedCountVisible, Converter={StaticResource BoolToVis}}">
+                        <Run Text="{Binding SelectedCount, Mode=OneWay}"/>
+                        <Run Text="selected"/>
+                    </TextBlock>
+                    <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" VerticalAlignment="Center">
+                        <Run Text="{Binding AppCount, Mode=OneWay}"/>
+                        <Run Text="installers in total,"/>
+                        <Run Text="{Binding TotalShownSizeDisplay, Mode=OneWay}" FontWeight="SemiBold"/>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <!-- ─── Results summary + leftover review ───────────────────────── -->
         <StackPanel Grid.Row="5">
