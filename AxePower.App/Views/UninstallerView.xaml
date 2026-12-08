@@ -503,7 +503,7 @@
                                   Style="{StaticResource SidebarCheckBoxStyle}"/>
                         <CheckBox Content="Show items in groups" IsChecked="{Binding GroupByLetter, Mode=TwoWay}"
                                   Style="{StaticResource SidebarCheckBoxStyle}"/>
-                        <CheckBox Content="Highlight certified uninstallers" IsChecked="{Binding HighlightCertifiedUninstallers, Mode=TwoWay}"
+                        <CheckBox Content="Highlight signed uninstallers" IsChecked="{Binding HighlightCertifiedUninstallers, Mode=TwoWay}"
                                   Style="{StaticResource SidebarCheckBoxStyle}"/>
                         <CheckBox Content="Highlight broken entries" IsChecked="{Binding HighlightBrokenEntries, Mode=TwoWay}"
                                   Style="{StaticResource SidebarCheckBoxStyle}"/>

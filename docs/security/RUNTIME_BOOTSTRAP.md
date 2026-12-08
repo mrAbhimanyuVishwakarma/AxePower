@@ -1,7 +1,7 @@
 # Hardened .NET Desktop Runtime Bootstrap Architecture
 
 ## 1. Overview
-AxePower v2.1.5 requires Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0.x patch for x64. Both installer entry points use [the shared runtime check](../../Installer/DotNetRuntime.iss). If the check finds no compatible runtime, Setup invokes [the bootstrap script](../../Installer/install-dotnet.ps1).
+AxePower v2.1.6 requires Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0.x patch for x64. Both installer entry points use [the shared runtime check](../../Installer/DotNetRuntime.iss). If the check finds no compatible runtime, Setup invokes [the bootstrap script](../../Installer/install-dotnet.ps1).
 
 Previously, `install-dotnet.ps1` only inspected whether the downloaded file began with the two ASCII characters `MZ` (DOS header) and used `curl.exe -L` to follow any redirect blindly to a predictable filename in `%TEMP%`. If installation failed, Inno Setup offered a prompt allowing the user to bypass the runtime prerequisite.
 

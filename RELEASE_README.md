@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue)
 ![Framework](https://img.shields.io/badge/Framework-WPF%20%7C%20.NET%2010-512BD4)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Source version](https://img.shields.io/badge/Source%20version-2.1.5-blueviolet)
+![Source version](https://img.shields.io/badge/Source%20version-2.1.6-blueviolet)
 
 [Official Website](https://axepower.vercel.app/) • [Discord Community](https://discord.gg/WfD4wZFJ8d) • [Releases](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases) • [Help Center](https://axepower.vercel.app/help.html) • [Issues & Support](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/issues)
 
@@ -37,16 +37,15 @@ Have you ever noticed your laptop running slowly when unplugged, or your battery
 
 ---
 
-## What's new in v2.1.5
+## What's new in v2.1.6
 
-- Open **Maintenance → Windows Update → Updates overview** to check Windows, apps, and devices separately. The Windows, WinGet, optional driver, and BIOS sections start collapsed at any width. In a narrow window, graphics drivers move below the scan controls. Section state and app selections survive resizing.
-- Select WinGet upgrades and confirm the exact packages, or confirm **Update all eligible apps** as a separate action. Including apps whose installed versions are unknown is off by default. Results stay visible for the session and show failures, partial completion, and restart requirements when available.
-- Use **Open Windows Update**, **Open Windows Optional Updates**, **Open Microsoft Store updates**, or the vendor support buttons for updates handled by those tools. Unavailable sources and missing or ambiguous package information are shown separately from a successful scan with no matches.
-- Detected NVIDIA, Intel, and AMD cards open the corresponding vendor's graphics software. NVIDIA also has a Control Panel shortcut and the **Nvidia Drivers** version list.
-- Update Shield explains when feature-update deferral and signed-in restart protection apply. It retains Windows Update cache repair and restore points. Windows policy and permissions govern the available actions.
-- The Windows x64 build targets .NET 10 LTS. Setup checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0.x x64 patch. When needed, it downloads and validates the Microsoft installer before continuing. For offline setup, install the x64 Desktop Runtime first and rerun AxePower Setup. [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/download/dotnet/10.0)
+- **Uninstaller Pro UI overhaul:** A BCUninstaller-inspired dark-themed layout with a collapsible search/filter sidebar, alphabetical grouping, **Uninstall quietly**, Authenticode **Certificate** verification, **Startup** entry linking, and dense metadata columns.
+- **Game Mode overlays & automation:** Maximize Background Apps and System Services with search, Refresh, Select All / Unselect All / Running Only, Clean RAM, open-window close confirmation, and working Auto-Pause Heavy Services, Auto-Flush Standby RAM, and Auto-Restore on Exit toggles.
+- **Telemetry & Battery shortcuts:** Click **LIVE** on CPU & GPU Telemetry to open Task Manager's Performance section (`Ctrl+Shift+Esc`), click the adjacent spanner icon for Device Manager, or click the Dashboard Battery graph to open the Battery page.
+- **Echo Music & LAN Drop safety:** Added Echo Music Desktop launcher with SMTC media controls, a 15-minute LAN Drop safety auto-close that waits for active transfers to finish, a redesigned Power Timer, accurate Windows HDR status detection, and Android/Apple icons on Phone Control.
+- **Runtime & Installer:** Targets .NET 10 LTS for Windows x64 (`AxePower-v2.1.6-Setup.exe`). Setup checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0.x x64 patch and validates the Microsoft installer before continuing. [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-The local setup filename for this branch is `AxePower-v2.1.5-Setup.exe`. Published releases are listed on the [downloads repository](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases).
+The local setup filename for this branch is `AxePower-v2.1.6-Setup.exe`. Published releases are listed on the [downloads repository](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases).
 
 ### Gaming tools
 

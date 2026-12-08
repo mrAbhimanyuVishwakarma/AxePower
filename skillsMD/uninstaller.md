@@ -15,7 +15,7 @@ Uninstaller Pro removes installed apps with their own uninstallers, **verifies**
 |---|---|
 | View / VM | [UninstallerView.xaml](../AxePower.App/Views/UninstallerView.xaml), [UninstallerViewModel.cs](../AxePower.App/ViewModels/UninstallerViewModel.cs) (apps, batch, settings) and [UninstallerViewModel.Leftovers.cs](../AxePower.App/ViewModels/UninstallerViewModel.Leftovers.cs) (review, cleanup, history), rows in [InstalledApplicationViewModel.cs](../AxePower.App/ViewModels/InstalledApplicationViewModel.cs) and [UninstallerItemViewModels.cs](../AxePower.App/ViewModels/UninstallerItemViewModels.cs) |
 | Dialogs | [UninstallerPrompts.cs](../AxePower.App/Services/UninstallerPrompts.cs) (`IUninstallerPrompts`, message boxes; tests use a fake) |
-| Services | [AxePower.Core/Services/Uninstaller/](../AxePower.Core/Services/Uninstaller/), leftover finders in [Leftovers/](../AxePower.Core/Services/Uninstaller/Leftovers/) |
+| Services | [AxePower.Core/Services/Uninstaller/](../AxePower.Core/Services/Uninstaller/), leftover finders in [Leftovers/](../AxePower.Core/Services/Uninstaller/Leftovers/), plus [CertificateVerifier.cs](../AxePower.Core/Services/Uninstaller/CertificateVerifier.cs) and [StartupLinkDetector.cs](../AxePower.Core/Services/Uninstaller/StartupLinkDetector.cs) |
 | Models | [AxePower.Core/Models/Uninstaller/](../AxePower.Core/Models/Uninstaller/) |
 | DI registration | [App.xaml.cs](../AxePower.App/App.xaml.cs) ("Uninstaller Pro — Core Services"), mirrored in [DependencyInjectionTests.cs](../AxePower.Tests/Uninstaller/DependencyInjectionTests.cs) |
 

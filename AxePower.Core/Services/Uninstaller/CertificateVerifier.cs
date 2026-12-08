@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security;
 using AxePower.Core.Models.Uninstaller;
 
 namespace AxePower.Core.Services.Uninstaller;
@@ -43,8 +45,22 @@ public static class CertificateVerifier
             return CertificateStatus.NotFound;
 
         string fullPath;
-        try { fullPath = Path.GetFullPath(filePath); }
-        catch { return CertificateStatus.NotFound; }
+        try
+        {
+            fullPath = Path.GetFullPath(filePath);
+        }
+        catch (ArgumentException)
+        {
+            return CertificateStatus.NotFound;
+        }
+        catch (NotSupportedException)
+        {
+            return CertificateStatus.NotFound;
+        }
+        catch (PathTooLongException)
+        {
+            return CertificateStatus.NotFound;
+        }
 
         return Cache.GetOrAdd(fullPath, VerifyFileUncached);
     }
@@ -60,9 +76,17 @@ public static class CertificateVerifier
                 if (exe is not null)
                     return exe;
             }
-            catch
+            catch (UnauthorizedAccessException ex)
             {
-                // Ignore inaccessible install directories.
+                Trace.TraceWarning($"CertificateVerifier: skipped inaccessible directory '{app.InstallLocation}': {ex.Message}");
+            }
+            catch (IOException ex)
+            {
+                Trace.TraceWarning($"CertificateVerifier: I/O error scanning '{app.InstallLocation}': {ex.Message}");
+            }
+            catch (SecurityException ex)
+            {
+                Trace.TraceWarning($"CertificateVerifier: security error scanning '{app.InstallLocation}': {ex.Message}");
             }
         }
 
@@ -108,8 +132,9 @@ public static class CertificateVerifier
                 return CertificateStatus.NotFound;
             return CertificateStatus.Unverified;
         }
-        catch
+        catch (ExternalException ex)
         {
+            Trace.TraceWarning($"CertificateVerifier: WinVerifyTrust failed for '{fullPath}': {ex.Message}");
             return CertificateStatus.NotFound;
         }
         finally

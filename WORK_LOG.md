@@ -4,7 +4,15 @@
 **Downloads & Releases Repository:** [AxePower_Download](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download)  
 **Website:** [AxePower.com](https://axepower.com) (`AppWebsite/`)  
 **Primary Architect & Developer:** [Abhimanyu Vishwakarma](https://github.com/mrAbhimanyuVishwakarma)  
-**Last Updated:** November 27, 2026
+**Last Updated:** December 8, 2026
+
+## v2.1.6 development handoff
+
+- Built the `v2.1.6` release candidate from `uninstaller-improvements` after merging `main` (`edf511c`, containing all `v2.1.6` changes) into `uninstaller-improvements` (`09580fe`) and updating [CHANGELOG.md](CHANGELOG.md), [the GitHub release notes](docs/release/v2.1.6-github-release.md), and [uninstaller.md](skillsMD/uninstaller.md).
+- Includes all `v2.1.6` features (Game Mode maximize overlays + Clean RAM + working automation toggles, Echo Music Desktop launcher & SMTC bridge, clickable `LIVE` Task Manager Performance shortcut + Device Manager spanner button, Dashboard Battery graph click navigation, Power Timer redesign, HDR status fix, System Care collapsed single-list rail, LAN Drop 15-minute safety auto-close, Phone Control Android/Apple icons) combined with the BCUninstaller-inspired Uninstaller UI overhaul (collapsible filter sidebar, alphabetical grouping, **Uninstall quietly**, `CertificateVerifier`, `StartupLinkDetector`, horizontal/vertical scrollbar fixes, and compact inline header).
+- The local installer copy is `Installer/Output/AxePower-v2.1.6-Setup.exe` (`19,615,234` bytes, SHA-256 `6265a668d40f842344475954e28c312aae9f9a43013be907d9804eb6bfb507bc`). The matching bundle is `artifacts/release-v2.1.6/`.
+- Locked restore, deterministic Release build, full test suite (**1,713 passed, 0 failed**, 1 opt-in manual live uninstall test skipped), x64 publish, Inno Setup 6 compilation, CycloneDX SBOM (54 components), SHA-256 checksums, provenance, and permissive release gate (`4/4` artifacts passed) all succeeded.
+- This local candidate is unsigned and `update-manifest.json` was not written (permissive dev mode); sign and generate `update-manifest.json` on the release machine per [RELEASE_PIPELINE.md](docs/engineering/RELEASE_PIPELINE.md#6-publish-an-in-app-update) before publishing to `AxePower_Download`.
 
 ## v2.1.5 development handoff
 
