@@ -7,7 +7,7 @@
 ![Language](https://img.shields.io/badge/Language-C%23%2012-239120?logo=csharp&logoColor=white)
 ![Architecture](https://img.shields.io/badge/Architecture-MVVM%20%7C%20DDD-blue)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-![Source version](https://img.shields.io/badge/Source%20version-2.1.5-blueviolet)
+![Source version](https://img.shields.io/badge/Source%20version-2.1.6-blueviolet)
 
 [Security Policy](SECURITY.md) | [Contributing](CONTRIBUTING.md) | [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
@@ -17,13 +17,13 @@
 
 </div>
 
-## What's new in v2.1.5
+## What's new in v2.1.6
 
-- **Windows Update** groups Windows, WinGet, optional drivers, and firmware into sections that start collapsed. Review and confirm exact WinGet upgrades or run a separate bulk update. Detected NVIDIA, Intel, and AMD cards open the matching graphics software.
-- **Gaming Runtimes & Tools** includes Veyra for NVIDIA and AMD, plus official download links for DLSS 5 Manager and PushFPS. **What's New** highlights Veyra and DLSS 5 Manager first.
-- **Connection** includes Phone Control, Second Monitor, LAN Drop, and Phone Link. Second Monitor uses Android and iOS viewer apps. Sidebar groups and tray shortcuts remember each user's choices. BCUninstaller is available from Uninstaller and Tools.
+- **Uninstaller Pro UI overhaul**: BCUninstaller-inspired dark-themed layout with a collapsible search/filter sidebar, alphabetical grouping, **Uninstall quietly**, Authenticode **Certificate** verification, **Startup** entry linking, and full metadata columns.
+- **Game Mode & Telemetry shortcuts**: Expandable Background Apps and System Services overlays with search, filtering, Clean RAM, and working automation toggles. Click **LIVE** to open Task Manager's Performance section, click the spanner icon for Device Manager, or click the Dashboard Battery graph to open Battery.
+- **Echo Music, Power Timer & LAN Drop**: Added Echo Music Desktop integration with SMTC playback controls, a redesigned Power Timer, accurate Windows HDR detection, and a 15-minute LAN Drop safety auto-close that waits for active transfers to finish.
 
-[Full release notes and setup requirements](RELEASE_README.md#whats-new-in-v215)
+[Full release notes and setup requirements](RELEASE_README.md#whats-new-in-v216)
 
 ## 🚀 Key Features
 

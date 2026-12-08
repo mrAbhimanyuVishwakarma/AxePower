@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-08
+
+### Added
+
+- **Uninstaller Pro (BCUninstaller-inspired UI & checks)**:
+  - Collapsible dark-themed left filter sidebar (default open) with search, comparison method (`Contains any`, `Starts with`, `Exact`), target property, invert results, visibility toggles (`Hide published by Microsoft`, `Show Windows Store apps`, `Show system components`, `Show updates`, `Show protected items`, `Show broken entries`), and list view toggles.
+  - Alphabetical `A`–`Z` / `#` grouping, **Uninstall quietly** toolbar action, and dense BCU-style columns (`Name`, `Publisher`, `Certificate`, `Version`, `Size`, `Startup`, `Install Location`, `Uninstaller Kind`, `System Component`, `Protected`, `Registry key`, `Uninstall command`).
+  - Authenticode digital signature verification (`CertificateVerifier` via `WinVerifyTrust`, cached and run asynchronously) and Startup entry linking (`StartupLinkDetector`).
+- **Game Mode**: Maximize overlays for Background Apps and System Services (with search, Refresh, Select All, Unselect All, Running Only, open-window close confirmation, and Clean RAM), plus working Auto-Pause Heavy Services, Auto-Flush Standby RAM, and Auto-Restore on Exit toggles.
+- **Music**: Echo Music Desktop launcher and SMTC playback bridge (`EchoMusicService`) replacing the YT Music header button.
+- **Telemetry & Quick Tools**: Clickable **LIVE** telemetry badge (opens Task Manager directly to the Performance section) paired with a Device Manager spanner button on Dashboard and Game Mode, plus clickable Dashboard Battery graph navigation to the Battery page.
+- **LAN Drop**: 15-minute safety auto-close that automatically defers until any in-progress upload or download finishes.
+
+### Changed
+
+- **Power Timer**: Redesigned compact timer UI and layout.
+- **Display & System Care**: Fixed HDR status detection (`DisplayService`), collapsed System Care into a clean single-list rail, refined Dashboard bottom-bar CPU/GPU formatting, and renamed the Help modal section to **Debloat & Tools**.
+- **Phone Control & Scrollbars**: Added Android/Apple platform icons, updated Phone Control shortcut/subtitle sizing, and fixed horizontal scrollbar orientation and minimum thumb sizing in `Styles.xaml`.
+
 ## [2.1.5] - 2026-11-27
 
 ### Changed

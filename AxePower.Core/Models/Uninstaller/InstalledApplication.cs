@@ -77,6 +77,12 @@ public sealed class InstalledApplication
     /// <summary>Raw MsiQueryProductState result; <see cref="int.MinValue"/> = not checked.</summary>
     public int MsiProductState { get; set; } = int.MinValue;
 
+    /// <summary>Authenticode signature status of the app's executable or uninstaller.</summary>
+    public CertificateStatus CertificateStatus { get; set; } = CertificateStatus.NotFound;
+
+    /// <summary>True when a Windows startup entry points inside this application's folder.</summary>
+    public bool HasStartup { get; set; }
+
     // ── AppX/MSIX-specific ────────────────────────────────────────────────────
 
     /// <summary>Full package name for AppX/MSIX packages.</summary>
