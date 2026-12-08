@@ -139,8 +139,22 @@ if (-not $SkipBuild) {
 # 5. Run Tests
 if (-not $SkipTests) {
     Write-Host "`n[3/7] Running complete test suite..." -ForegroundColor Yellow
-    & $dotnet test (Join-Path $repoRoot "AxePower.Tests/AxePower.Tests.csproj") -c Release --no-build
-    if ($LASTEXITCODE -ne 0) { throw "Test suite failed." }
+    $trxDir = Join-Path ([System.IO.Path]::GetTempPath()) "axepower-release-trx-$([guid]::NewGuid().ToString('N'))"
+    try {
+        & $dotnet test (Join-Path $repoRoot "AxePower.Tests/AxePower.Tests.csproj") -c Release --no-build --results-directory $trxDir --logger "trx;LogFileName=release-tests.trx"
+        if ($LASTEXITCODE -ne 0) {
+            Get-ChildItem -Path $trxDir -Recurse -Filter "*.trx" -ErrorAction SilentlyContinue | ForEach-Object {
+                [xml]$trx = Get-Content $_.FullName
+                $trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object {
+                    $msg = ($_.Output.ErrorInfo.Message -replace "`r?`n", " ").Trim()
+                    Write-Host "::error::$($_.testName) -> $msg"
+                }
+            }
+            throw "Test suite failed."
+        }
+    } finally {
+        if (Test-Path $trxDir) { Remove-Item -Recurse -Force $trxDir -ErrorAction SilentlyContinue }
+    }
 } else {
     Write-Host "`n[3/7] Skipping test suite (-SkipTests specified)." -ForegroundColor DarkGray
 }
