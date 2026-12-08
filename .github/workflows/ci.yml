@@ -28,12 +28,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@6bd300f5eaf4f733e00787e7225e35732fe6adda # v4.0.1
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.404'
 
@@ -76,7 +76,7 @@ jobs:
             --logger "trx;LogFileName=test-results.trx"
 
       - name: Upload Test Results Artifact
-        uses: actions/upload-artifact@50769540e7f4bd5e21e577450dd083e05f850428 # v4.4.0
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-results
@@ -84,7 +84,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Code Coverage Artifact
-        uses: actions/upload-artifact@50769540e7f4bd5e21e577450dd083e05f850428 # v4.4.0
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: code-coverage
@@ -98,13 +98,13 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Run TruffleHog Secret Scanner
-        uses: trufflesecurity/trufflehog@a8ff5c8a245d8b8a531f82f24827056fc184ad27 # v3.88.5
+        uses: trufflesecurity/trufflehog@v3
         with:
           path: ./
           base: ${{ github.event.repository.default_branch }}
