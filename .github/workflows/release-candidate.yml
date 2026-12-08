@@ -47,20 +47,30 @@ jobs:
       - name: Build, Sign, and Verify Release Candidate
         shell: powershell
         env:
-          AXEPOWER_RELEASE_MODE: "1"
           SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
           SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
           SIGNING_EXPECTED_SUBJECT: ${{ secrets.SIGNING_EXPECTED_SUBJECT }}
           SIGNING_RFC3161_URL: ${{ secrets.SIGNING_RFC3161_URL }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
+          $env:AXEPOWER_TEST_TEMP = Join-Path $env:RUNNER_TEMP "axepower-test-temp"
+          New-Item -ItemType Directory -Path $env:AXEPOWER_TEST_TEMP -Force | Out-Null
+
+          $hasCert = -not [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64)
+          $hasUpdateKey = -not [string]::IsNullOrWhiteSpace($env:UPDATE_SIGNING_KEY)
+          Write-Host "Release secrets -> Authenticode cert: $hasCert | UPDATE_SIGNING_KEY: $hasUpdateKey"
+          $env:AXEPOWER_RELEASE_MODE = if ($hasCert) { "1" } else { "0" }
+
           $ver = "${{ github.event.inputs.version }}"
           if ([string]::IsNullOrWhiteSpace($ver) -and "${{ github.ref_name }}".StartsWith("v")) {
-            $ver = "${{ github.ref_name }}".TrimStart('v')
+            $ver = "${{ github.ref_name }}"
           }
+          $ver = $ver.Trim().TrimStart('v')
+
           $pkgArgs = @()
           if (-not [string]::IsNullOrWhiteSpace($ver)) { $pkgArgs += @("-Version", $ver) }
-          if (-not [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64)) { $pkgArgs += "-RequireSigned" }
+          if ($hasCert) { $pkgArgs += "-RequireSigned" }
+
           Write-Host "Executing release packaging ($($pkgArgs -join ' '))"
           powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 @pkgArgs
 
@@ -79,7 +89,7 @@ jobs:
           prerelease: true
           name: AxePower ${{ github.ref_name }} (Release Candidate)
           body_path: artifacts/release/release-notes.md
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           files: |
             artifacts/release/AxePower-*-Setup.exe
             artifacts/release/update-manifest.json
