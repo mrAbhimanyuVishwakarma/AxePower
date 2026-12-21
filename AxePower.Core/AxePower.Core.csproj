@@ -30,7 +30,7 @@
     <PackageReference Include="NAudio.Core" Version="2.4.0" />
     <PackageReference Include="NAudio.Wasapi" Version="2.4.0" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
-    <PackageReference Include="Concentus" Version="2.2.2" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
     <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>
