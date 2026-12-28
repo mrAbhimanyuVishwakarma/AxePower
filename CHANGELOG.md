@@ -6,6 +6,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.8] - 2026-12-17
+
+### Added
+
+- **Corner Performance HUD (`PerformanceHudService` & `PerformanceHudWindow`)**: Added WorkArea-safe placement across **Top Left**, **Top Right**, **Bottom Left**, and **Bottom Right** via a dedicated corner dropdown in Game Mode settings (`Ctrl+Shift+O` hotkey toggle), with Win32 `HWND_TOPMOST` enforcement that never steals focus or covers the Windows taskbar.
+- **Music Hub Three-Tab Queue (`MusicView` & `MusicViewModel`)**: Redesigned the Local Music right-hand panel into **Up Next**, **Local Songs** (with Name, Artist, and File Type sorting), and **Last Played** tabs, plus adaptive uncropped artwork frames and full-resolution cover extraction (`GetOriginalCoverFileAsync`).
+- **Sony DualSense & DualShock 4 Controller Support**: Added USB & Bluetooth HID controller mouse navigation (`TryParseSonyHidReport` with `Share+Options` pause toggle) and fixed Bluetooth `0x31` adaptive trigger and haptic output packets (`DualSenseService`).
+- **Diagnostics Issue Reporting & Quick-Update Pill**: Added `IssueReportService` prefilled issue reporting in Diagnostics and a compact sidebar update status pill (`CompactVersionText` / `CompactUpdateActionText` in `AboutViewModel`).
+- **New Brand Identity & Website Favicons**: Replaced AxePower application, tray, Setup, and website icons/favicons (`AxePower_white.ico`, `AxePower_black.ico`, `logo.png`, `banner.png`, `AppWebsite/assets/favicon/*`) and refreshed the `"AxePower by mrabhimanyu"` lockup across app and site.
+
+### Changed
+
+- **Music Auto-play & Cover Refresh**: Fixed Auto-play OFF behavior so local/recent playback stays strictly single-track without auto-queuing or advancing into old folder queues (`SingleTrackQueueMigrated`), and invalidated cached cover art across Echo↔Local switches.
+- **Controller Safety & UI Visibility**: Fixed `short.MinValue` (`-32768`) axis overflow in controller thumbstick normalization, replaced fragile checkbox command bindings with `ControllerNavigationCoordinator`, and hid `DualSenseSectionCard` unless a Sony DualSense controller is connected.
+- **Battery & Updater Reliability**: Improved Lenovo Conservation / Rapid Charge ACPI state querying (`TryGetLenovoBatteryMode`) and update mirror fallback handling in `UpdateService`.
+
+## [2.1.7] - 2026-12-10
+
+### Added
+
+- **Friends (Connection)**: New theme- and skin-aware workspace placed above Phone Control with automatic left-sidebar collapse, Squads, shareable invite links (`axepower://friends/join/...`), collapsible text & voice channels, Direct Messages, message pinning/search/emoji, Mic/Deafen/Status dock synced to `AccountService`, and live multi-monitor screen sharing up to 4K 120fps (`ScreenCaptureHelper`).
+- **OEM Thermal Mode Sync (`OemThermalModeService`)**: Synchronizes `Eco`, `Smart`, `Beast`, and `GameMode` with Windows Power Mode overlays (`PowerSetActiveOverlayScheme` + registry) and vendor thermal interfaces — Lenovo LOQ/Legion (`LENOVO_GAMEZONE_DATA` Quiet/Balance/Performance/Custom), ASUS (`AsusAtkWmi_WMNB`), and Dell/Alienware (`AWCCWmiMethodFunction`).
+- **Optional Game Mode Custom Thermal Toggle & Gear Shortcut**: Added **Use Custom thermal mode in Game Mode (Optional)** under **Settings → Game Mode** with a gear button that opens Lenovo Vantage (`lenovo-vantage3://gaming`), installed OEM apps, or Windows power settings.
+
+### Changed
+
+- **Dashboard What's New & Patch Notes**: Added **Friends** (`NEW IN 2.1.7`) at the top of Dashboard → What's New and added `v2.1.7` release notes to the in-app Patch Notes modal.
+- **Tray Menu**: Clicking **Game Mode** in the tray mode group now applies Game Mode and brings AxePower to the front on the Game Mode page.
+
 ## [2.1.6] - 2026-12-08
 
 ### Added

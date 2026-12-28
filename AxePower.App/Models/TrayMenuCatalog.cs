@@ -27,6 +27,7 @@ public static class TrayMenuCatalog
         new Entry("GameModePage", "Game Mode", Control),
         new Entry("Battery", "Battery", Control),
         new Entry("Music", "Music", Control),
+        new Entry("Friends", "Friends", Connection),
         new Entry("PhoneControl", "Phone Control", Connection),
         new Entry("SecondMonitor", "Second Monitor", Connection),
         new Entry("LanDrop", "LAN Drop", Connection),

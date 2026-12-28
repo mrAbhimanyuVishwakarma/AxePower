@@ -148,6 +148,8 @@ public sealed class FirstRunTests : IDisposable
             await Task.Delay(500);
             bool changed = schemes.Active != before || schemes.Duplicates.Count > 0 || schemes.Deleted.Count > 0;
             Assert.Equal(expectChange, changed);
+            // Preserves the current active scheme on startup rather than switching to Smart.
+            Assert.Equal(before, schemes.Active);
         }
         finally
         {

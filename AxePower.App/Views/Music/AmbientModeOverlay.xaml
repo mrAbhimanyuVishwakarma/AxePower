@@ -52,14 +52,19 @@
                     <ColumnDefinition Width="7*" MinWidth="420" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,42,0" MaxWidth="430">
-                    <Border CornerRadius="22" Width="360" Height="360" Background="#18FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,42,0" MaxWidth="480">
+                    <Border CornerRadius="22" Width="{Binding NowPlaying.AmbientCoverWidth}" Height="{Binding NowPlaying.AmbientCoverHeight}"
+                            Background="#18FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1">
                         <Border.Effect><DropShadowEffect Color="{Binding PrimaryColor}" BlurRadius="44" ShadowDepth="0" Opacity="0.7" /></Border.Effect>
                         <Grid>
                             <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="82" Foreground="#99FFFFFF"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Visibility="{Binding NowPlaying.HasCover, Converter={StaticResource InverseBoolToVis}}" />
-                            <Image Source="{Binding NowPlaying.Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <Image Source="{Binding NowPlaying.Cover}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                                <Image.Clip>
+                                    <RectangleGeometry Rect="{Binding NowPlaying.AmbientCoverClipRect}" RadiusX="22" RadiusY="22" />
+                                </Image.Clip>
+                            </Image>
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding NowPlaying.Title}" FontSize="25" FontWeight="SemiBold" Foreground="#FFFFFFFF"

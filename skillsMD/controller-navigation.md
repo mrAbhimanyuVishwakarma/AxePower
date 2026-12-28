@@ -12,14 +12,16 @@ This feature turns a gamepad into a mouse and keyboard for couch or handheld use
 | Piece | File |
 |---|---|
 | Engine | [ControllerNavigationService.cs](../AxePower.Core/Services/ControllerNavigationService.cs) |
+| DualSense triggers & haptics | [DualSenseService.cs](../AxePower.Core/Services/DualSenseService.cs) |
+| Coordinator | [ControllerNavigationCoordinator.cs](../AxePower.App/Services/ControllerNavigationCoordinator.cs) |
 | Dashboard toggle | [DashboardViewModel.cs](../AxePower.App/ViewModels/DashboardViewModel.cs): `ToggleControllerNavigationAsync` |
-| Game Mode controls | [GameModeViewModel.cs](../AxePower.App/ViewModels/GameModeViewModel.cs): `ToggleControllerNavigationAsync`, `SetXboxMode`, `SetPs5Mode`, `RefreshController`, `OpenControllerHelp` |
+| Game Mode controls | [GameModeViewModel.cs](../AxePower.App/ViewModels/GameModeViewModel.cs): `ToggleControllerNavigationAsync`, `SetXboxMode`, `SetPs5Mode`, `RefreshController`, `OpenControllerHelp`, `DualSenseSectionCard` (shown only when connected) |
 | In-app guide | `MainViewModel.InitializeToolGuides()`, entry `Gopher360` |
 
 ## How it works
-- **XInput is loaded dynamically:** `LoadLibrary` tries `xinput1_4.dll`, then `xinput1_3.dll`, then `xinput9_1_0.dll`, and binds `XInputGetState` / `XInputSetState` through `GetProcAddress`. If none loads, `StartAsync` fails with a logged error.
-- **The loop** polls at 150 Hz (`FPS = 150`) and sends mouse and keyboard input with `SendInput`. Cursor movement is sub-pixel smoothed. Clicking the right stick cycles the cursor speed (low → medium → high) with a short vibration, and Y launches `osk.exe`.
-- **Controller type** (`DetectConnectedGamepad`) checks RawInput first for Sony DualShock/DualSense devices, then XInput for Xbox pads. The UI shows the matching glyphs (Xbox or PS5 mode).
+- **XInput & Sony HID input:** `LoadLibrary` tries `xinput1_4.dll`, then `xinput1_3.dll`, then `xinput9_1_0.dll`, and binds `XInputGetState` / `XInputSetState` through `GetProcAddress`. Sony DualShock 4 and DualSense controllers also work natively over USB and Bluetooth HID via `TryParseSonyHidReport` (no external mapper needed), with `Share + Options` toggling pause alongside XInput `Back + Start`.
+- **The loop** polls at 150 Hz (`FPS = 150`) and sends mouse and keyboard input with `SendInput`. Cursor movement clamps `short.MinValue` safely and is sub-pixel smoothed. Clicking the right stick cycles cursor speed (low → medium → high) with haptic feedback/vibration, and Y / △ launches `osk.exe`.
+- **Controller type & DualSense card:** `DetectConnectedGamepad` checks Sony HID DualShock/DualSense devices and XInput Xbox pads (`GamepadType`), and `DualSenseService` sends USB / Bluetooth `0x31` adaptive trigger and haptic output packets while `DualSenseSectionCard` auto-hides unless a Sony DualSense controller is connected.
 - **State** is `ControllerNavigationState` (`Running` / stopped). `IsRunning()` is read on Dashboard load so the toggle matches.
 
 ## Default mapping (from the in-app guide)
@@ -35,7 +37,7 @@ This feature turns a gamepad into a mouse and keyboard for couch or handheld use
 | Back + Start | Toggle navigation on/off |
 
 ## Notes
-- DualSense and DualShock pads only produce XInput input through Steam Input, DS4Windows or similar. RawInput detection only decides which glyphs to show.
+- Sony DualShock 4 and DualSense controllers work natively over USB and Bluetooth HID (`TryParseSonyHidReport`), as well as via XInput wrappers like Steam Input or DS4Windows.
 - Injected input does not reach elevated windows (UIPI) unless AxePower itself is elevated.
 - If you change the mapping, update the `Gopher360` guide text in `MainViewModel` so it stays accurate.
 

@@ -16,6 +16,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
@@ -74,9 +75,39 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Close" Click="Close_Click" Padding="22,8" Margin="0,0,12,0" IsCancel="True"/>
+                <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Report Issue…" Command="{Binding ToggleIssueReportCommand}"
+                        Visibility="{Binding CanReportIssue, Converter={StaticResource BoolToVis}}"
+                        Padding="18,8" Margin="0,0,12,0"/>
                 <Button Style="{DynamicResource PrimaryButtonStyle}" Content="Save bundle…" Command="{Binding SaveCommand}" Padding="22,8"/>
             </StackPanel>
         </Grid>
+
+        <!-- Redacted GitHub Issue Composer -->
+        <Border Grid.Row="4" Margin="0,12,0,0" Padding="14" CornerRadius="10"
+                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                Visibility="{Binding IsIssueReportOpen, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <TextBlock Text="Report Issue to GitHub (Redacted)" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                <TextBlock Text="Sends only your system summary and recent redacted error lines — never settings, passwords, tokens, or personal paths."
+                           FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,2,0,10"/>
+                <TextBox Text="{Binding IssueTitle, UpdateSourceTrigger=PropertyChanged}"
+                         Background="{DynamicResource CardBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                         BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="8,6" Margin="0,0,0,8"
+                         ToolTip="Issue title (at least 4 characters)" AutomationProperties.Name="Issue title"/>
+                <TextBox Text="{Binding IssueDescription, UpdateSourceTrigger=PropertyChanged}"
+                         Background="{DynamicResource CardBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                         BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="8,6" Height="62"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"
+                         ToolTip="Steps to reproduce or description" AutomationProperties.Name="Issue description"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{DynamicResource SecondaryButtonStyle}" Content="Open in Browser"
+                            Command="{Binding OpenIssueInBrowserCommand}" Padding="14,6" Margin="0,0,8,0"/>
+                    <Button Style="{DynamicResource PrimaryButtonStyle}" Content="Submit to GitHub"
+                            Command="{Binding SubmitIssueCommand}" Padding="16,6"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
     </Grid>
 </Window>

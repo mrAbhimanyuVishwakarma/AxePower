@@ -271,6 +271,29 @@
 
                             <Separator Background="{DynamicResource DividerBrush}" Margin="0,0,0,14"/>
 
+                            <!-- Optional Custom thermal mode in Game Mode -->
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <TextBlock Text="Use Custom thermal mode in Game Mode (Optional)" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" FontWeight="Medium"/>
+                                    <TextBlock Text="On supported laptops (such as Lenovo LOQ/Legion), switches to firmware Custom mode instead of Performance mode. Leave off if Custom mode is unstable." Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenThermalModeSettingsCommand}"
+                                            ToolTip="Open Lenovo Vantage / Thermal Mode Settings" Margin="0,0,10,0" Padding="8,4" Height="28"
+                                            AutomationProperties.Name="Open Thermal Mode Settings">
+                                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </Button>
+                                    <CheckBox Style="{DynamicResource ToggleSwitchStyle}" IsChecked="{Binding GameModeUseCustomThermalMode}" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Use Custom thermal mode in Game Mode"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Separator Background="{DynamicResource DividerBrush}" Margin="0,0,0,14"/>
+
                             <!-- Display mode (MUX) -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -295,6 +318,30 @@
                                             Content="Open GPU control panel" Padding="14,6"
                                             ToolTip="This laptop does not let apps switch the display mode; change it in NVIDIA Control Panel or the NVIDIA App."
                                             Visibility="{Binding IsDisplayModeUnsupported, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Separator Background="{DynamicResource DividerBrush}" Margin="0,14,0,14"/>
+
+                            <!-- Corner Performance HUD Hotkey -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                    <TextBlock Text="Corner Performance HUD hotkey" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" FontWeight="Medium"/>
+                                    <TextBlock Text="Global shortcut to cycle the corner HUD between Off, Simple (2-row FPS), and Full (graph + telemetry). Example: Ctrl+Shift+O or Alt+F10."
+                                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBox Width="130" Height="30" Padding="8,5" FontSize="12" Margin="0,0,8,0"
+                                             Text="{Binding PerformanceHudHotkey, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Corner Performance HUD hotkey"/>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApplyPerformanceHudHotkeyCommand}"
+                                            Content="Save" Padding="12,5" Height="30" Margin="0,0,6,0"/>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetPerformanceHudHotkeyCommand}"
+                                            Content="Reset" Padding="10,5" Height="30"/>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>

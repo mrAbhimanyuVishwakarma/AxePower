@@ -68,8 +68,9 @@ public class BatteryService : IDisposable
     private const uint IOCTL_ENERGY_BATTERY_CHARGE_MODE = 0x831020F8;
     private const uint IOCTL_ENERGY_BATTERY_NIGHT_CHARGE = 0x83102150;
 
-    private static bool TrySendEnergyDrvIoctl(uint ioctl, byte[] data)
+    private static bool TrySendEnergyDrvIoctl(uint ioctl, uint inValue, out uint outValue)
     {
+        outValue = 0;
         try
         {
             var handle = CreateFile(@"\\.\EnergyDrv",
@@ -84,7 +85,12 @@ public class BatteryService : IDisposable
             {
                 try
                 {
-                    return DeviceIoControl(handle, ioctl, data, (uint)data.Length, null, 0, out _, IntPtr.Zero);
+                    byte[] inBuf = BitConverter.GetBytes(inValue);
+                    byte[] outBuf = new byte[4];
+                    bool ok = DeviceIoControl(handle, ioctl, inBuf, (uint)inBuf.Length, outBuf, (uint)outBuf.Length, out _, IntPtr.Zero);
+                    if (ok)
+                        outValue = BitConverter.ToUInt32(outBuf, 0);
+                    return ok;
                 }
                 finally
                 {
@@ -93,6 +99,82 @@ public class BatteryService : IDisposable
             }
         }
         catch { /* The Lenovo energy driver is absent on other PCs; false means "not applied this way". */ }
+        return false;
+    }
+
+    public bool TryGetLenovoBatteryMode(out bool isConservation, out bool isRapidCharge)
+    {
+        isConservation = false;
+        isRapidCharge = false;
+        if (TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0xFFu, out uint raw))
+        {
+            uint state = System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(raw);
+            // Check Conservation (bit 29) before charging/RapidCharge (bit 17) so both bits set still reports Conservation.
+            if ((state & (1u << 29)) != 0)
+            {
+                isConservation = true;
+                return true;
+            }
+            if ((state & (1u << 17)) != 0)
+            {
+                isRapidCharge = (state & (1u << 26)) != 0;
+                return true;
+            }
+        }
+
+        return TryReadVantageChargeModeFromRegistry(out isConservation, out isRapidCharge);
+    }
+
+    public bool TryGetLenovoOvernightCharging(out bool isOvernight)
+    {
+        isOvernight = false;
+        if (TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_NIGHT_CHARGE, 0x11u, out uint raw) && (raw & 1u) != 0)
+        {
+            isOvernight = (raw & (1u << 4)) != 0;
+            return true;
+        }
+
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey("Software\\Lenovo\\VantageService\\AddinData\\IdeaNotebookAddin");
+            if (key?.GetValue("OvernightBatteryCharging") is int val)
+            {
+                isOvernight = val != 0;
+                return true;
+            }
+        }
+        catch (Exception caught) when (ExpectedFailures.Registry(caught)) { /* Registry unavailable; keep caller state. */ }
+        return false;
+    }
+
+    private static bool TryReadVantageChargeModeFromRegistry(out bool isConservation, out bool isRapidCharge)
+    {
+        isConservation = false;
+        isRapidCharge = false;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey("Software\\Lenovo\\VantageService\\AddinData\\IdeaNotebookAddin");
+            if (key == null) return false;
+
+            string? cons = key.GetValue("ConservationMode") as string;
+            string? rapid = key.GetValue("RapidChargeMode") as string;
+            string? chargeMode = key.GetValue("BatteryChargeMode") as string;
+
+            if (cons != null || rapid != null)
+            {
+                isConservation = string.Equals(cons, "On", StringComparison.OrdinalIgnoreCase);
+                isRapidCharge = !isConservation && string.Equals(rapid, "On", StringComparison.OrdinalIgnoreCase);
+                return true;
+            }
+
+            if (chargeMode != null)
+            {
+                isConservation = string.Equals(chargeMode, "Storage", StringComparison.OrdinalIgnoreCase);
+                isRapidCharge = string.Equals(chargeMode, "Quick", StringComparison.OrdinalIgnoreCase);
+                return true;
+            }
+        }
+        catch (Exception caught) when (ExpectedFailures.Registry(caught)) { /* Registry unavailable; keep caller state. */ }
         return false;
     }
 
@@ -713,8 +795,17 @@ public class BatteryService : IDisposable
     {
         try
         {
-            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL)
-            TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, enabled ? new byte[] { 0x3 } : new byte[] { 0x8 });
+            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL: 0x3 enable, 0x5 disable; clear Rapid Charge 0x8 first if active)
+            if (enabled)
+            {
+                if (TryGetLenovoBatteryMode(out _, out bool isRapid) && isRapid)
+                    TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x8u, out _);
+                TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x3u, out _);
+            }
+            else
+            {
+                TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x5u, out _);
+            }
 
             // 2. ASUS Battery Health Charging via WMI (if present)
             try
@@ -736,6 +827,8 @@ public class BatteryService : IDisposable
             using (var key = Registry.CurrentUser.CreateSubKey(hive))
             {
                 key?.SetValue("BatteryChargeMode", enabled ? "Storage" : "Normal", RegistryValueKind.String);
+                key?.SetValue("ConservationMode", enabled ? "On" : "Off", RegistryValueKind.String);
+                if (enabled) key?.SetValue("RapidChargeMode", "Off", RegistryValueKind.String);
             }
 
             try
@@ -764,14 +857,25 @@ public class BatteryService : IDisposable
     {
         try
         {
-            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL)
-            TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, enabled ? new byte[] { 0x7 } : new byte[] { 0x8 });
+            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL: 0x7 enable, 0x8 disable; clear Conservation 0x5 first if active)
+            if (enabled)
+            {
+                if (TryGetLenovoBatteryMode(out bool isCons, out _) && isCons)
+                    TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x5u, out _);
+                TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x7u, out _);
+            }
+            else
+            {
+                TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_CHARGE_MODE, 0x8u, out _);
+            }
 
             // 2. Lenovo Vantage & Power Management Registry hives
             const string hive = "Software\\Lenovo\\VantageService\\AddinData\\IdeaNotebookAddin";
             using (var key = Registry.CurrentUser.CreateSubKey(hive))
             {
                 key?.SetValue("BatteryChargeMode", enabled ? "Quick" : "Normal", RegistryValueKind.String);
+                key?.SetValue("RapidChargeMode", enabled ? "On" : "Off", RegistryValueKind.String);
+                if (enabled) key?.SetValue("ConservationMode", "Off", RegistryValueKind.String);
             }
 
             try
@@ -800,8 +904,8 @@ public class BatteryService : IDisposable
     {
         try
         {
-            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL)
-            TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_NIGHT_CHARGE, enabled ? new byte[] { 0x1 } : new byte[] { 0x0 });
+            // 1. Direct hardware driver control (Lenovo EnergyDrv IOCTL: 0x80000012 On, 0x12 Off)
+            TrySendEnergyDrvIoctl(IOCTL_ENERGY_BATTERY_NIGHT_CHARGE, enabled ? 0x80000012u : 0x12u, out _);
 
             // 2. Lenovo Vantage Registry hive
             const string hive = "Software\\Lenovo\\VantageService\\AddinData\\IdeaNotebookAddin";

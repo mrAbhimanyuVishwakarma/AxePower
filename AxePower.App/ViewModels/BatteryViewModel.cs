@@ -20,6 +20,7 @@ public partial class BatteryViewModel : ObservableObject
     private readonly SettingsService? _settingsService;
     private readonly NotificationService? _notificationService;
     private readonly DispatcherTimer _timer;
+    private bool _syncingFromHardware;
 
     [ObservableProperty]
     private string _currentMode = "Smart";
@@ -198,6 +199,16 @@ public partial class BatteryViewModel : ObservableObject
             _conservationMode = settings.ConservationModeEnabled;
             _rapidCharge = settings.RapidChargeEnabled;
             _overnightBatteryCharging = settings.OvernightBatteryChargingEnabled;
+        }
+
+        if (_batteryService.TryGetLenovoBatteryMode(out bool hwConservation, out bool hwRapid))
+        {
+            _conservationMode = hwConservation;
+            _rapidCharge = hwRapid;
+        }
+        if (_batteryService.TryGetLenovoOvernightCharging(out bool hwOvernight))
+        {
+            _overnightBatteryCharging = hwOvernight;
         }
 
         PopulatePowerOptions();
@@ -508,6 +519,7 @@ public partial class BatteryViewModel : ObservableObject
 
     partial void OnConservationModeChanged(bool value)
     {
+        if (_syncingFromHardware) return;
         if (value && RapidCharge)
         {
             RapidCharge = false;
@@ -528,6 +540,7 @@ public partial class BatteryViewModel : ObservableObject
 
     partial void OnRapidChargeChanged(bool value)
     {
+        if (_syncingFromHardware) return;
         if (value && ConservationMode)
         {
             ConservationMode = false;
@@ -548,6 +561,7 @@ public partial class BatteryViewModel : ObservableObject
 
     partial void OnOvernightBatteryChargingChanged(bool value)
     {
+        if (_syncingFromHardware) return;
         _batteryService.SetOvernightCharging(value);
         if (_settingsService != null)
         {
@@ -558,6 +572,27 @@ public partial class BatteryViewModel : ObservableObject
 
         _notificationService?.Show(
             value ? "Overnight adaptive charging enabled." : "Overnight charging disabled.");
+    }
+
+    private void SyncLenovoHardwareChargingControls()
+    {
+        _syncingFromHardware = true;
+        try
+        {
+            if (_batteryService.TryGetLenovoBatteryMode(out bool hwConservation, out bool hwRapid))
+            {
+                if (ConservationMode != hwConservation) ConservationMode = hwConservation;
+                if (RapidCharge != hwRapid) RapidCharge = hwRapid;
+            }
+            if (_batteryService.TryGetLenovoOvernightCharging(out bool hwOvernight))
+            {
+                if (OvernightBatteryCharging != hwOvernight) OvernightBatteryCharging = hwOvernight;
+            }
+        }
+        finally
+        {
+            _syncingFromHardware = false;
+        }
     }
 
     /// <summary>The battery's own sensor, in the unit chosen in Settings.</summary>
@@ -616,6 +651,7 @@ public partial class BatteryViewModel : ObservableObject
 
         // Calculate inner fill width (0 to 55 px for scaled battery shell)
         BatteryFillWidth = Math.Max(RawBatteryPercentage > 0 ? 5 : 0, Math.Min(55, 55.0 * RawBatteryPercentage / 100.0));
+        SyncLenovoHardwareChargingControls();
 
         if (IsPluggedIn)
         {

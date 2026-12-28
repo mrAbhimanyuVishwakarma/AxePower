@@ -302,7 +302,7 @@ public class ShellViewTests
         // Sidebar: Up and Down walk every entry in order and wrap, as the D-pad does.
         var sidebar = ShellTestHost.Descendants(shell.Root).OfType<ShellSidebar>().Single();
         var entries = ShellTestHost.TabStops(sidebar);
-        Assert.Equal(21, entries.Count);
+        Assert.Equal(23, entries.Count);
         for (int i = 0; i < entries.Count; i++)
         {
             Assert.Same(entries[(i + 1) % entries.Count], entries[i].PredictFocus(FocusNavigationDirection.Down));
@@ -311,7 +311,7 @@ public class ShellViewTests
         }
         // The navigation entries keep their order (and so their tab order).
         var navigation = entries.OfType<Button>().Where(b => b.CommandParameter is string).Select(b => (string)b.CommandParameter).ToList();
-        Assert.Equal(new[] { "Dashboard", "GameMode", "Battery", "Music", "PhoneHub", "SecondMonitor", "LanDrop", "PhoneLink", "UpdatePc",
+        Assert.Equal(new[] { "Dashboard", "GameMode", "Battery", "Music", "Friends", "PhoneHub", "SecondMonitor", "LanDrop", "PhoneLink", "UpdatePc",
                              "SystemCare", "Uninstaller", "Debloat", "Terminal", "Tools", "Trust", "Settings", "Profile" }, navigation);
 
         var scroller = Assert.Single(ShellTestHost.Descendants(sidebar).OfType<ScrollViewer>());

@@ -7,7 +7,7 @@
 ![Language](https://img.shields.io/badge/Language-C%23%2012-239120?logo=csharp&logoColor=white)
 ![Architecture](https://img.shields.io/badge/Architecture-MVVM%20%7C%20DDD-blue)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-![Source version](https://img.shields.io/badge/Source%20version-2.1.6-blueviolet)
+![Source version](https://img.shields.io/badge/Source%20version-2.1.8-blueviolet)
 
 [Security Policy](SECURITY.md) | [Contributing](CONTRIBUTING.md) | [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
@@ -16,6 +16,23 @@
 [Official Website](https://axepower.vercel.app/) • [Download Latest Release](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases) • [Help Center](https://axepower.vercel.app/help.html) • [Report Issue](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/issues) • [Developer Profile](https://github.com/mrAbhimanyuVishwakarma)
 
 </div>
+
+## What's new in v2.1.8
+
+- **Corner Performance HUD**: Taskbar-aware WorkArea placement across **Top Left**, **Top Right**, **Bottom Left**, and **Bottom Right** with a dedicated corner selector and non-focus-stealing topmost overlay mode (`Ctrl+Shift+O`).
+- **Music Hub & Uncropped Max-Res Artwork**: Redesigned right-hand queue layout (**Up Next**, **Local Songs** with Name/Artist/File Type sorting, and **Last Played**), strict single-track playback when **Auto-play** is off, and uncropped full-resolution Hero/Ambient cover art.
+- **DualSense & Controller Navigation**: Native USB & Bluetooth Sony DualSense / DualShock 4 Gopher navigation, fixed Bluetooth `0x31` adaptive triggers & haptics, axis overflow fix, and automatic DualSense UI hiding when disconnected.
+- **Diagnostics Issue Reporting, Updater & Brand Refresh**: Updated AxePower icons, favicons, and `"AxePower by mrabhimanyu"` brand assets across desktop app, Setup, and website, plus `IssueReportService` diagnostics reporting, sidebar quick-update pill, and Lenovo ACPI battery state detection.
+
+[Full release notes and setup requirements](CHANGELOG.md#218---2026-12-17)
+
+## What's new in v2.1.7
+
+- **Friends (Connection)**: Added a theme- and skin-aware Discord-style **Friends** workspace above Phone Control with Squads, invite links (`axepower://friends/join/...`), text & voice channels, Direct Messages, live multi-monitor screen sharing (up to 4K 120fps with zero paid restrictions), and automatic left-sidebar collapse.
+- **OEM Thermal Mode Sync**: Eco, Smart, Beast, and Game Mode now synchronize with Lenovo Vantage (LOQ/Legion Quiet, Balance, Performance, and optional Custom), ASUS Armoury/G-Helper, Dell/Alienware AWCC, and Windows Power Mode overlays.
+- **Game Mode & Tray Polish**: Added an optional Custom thermal mode toggle for Game Mode with a gear shortcut to Lenovo Vantage / OEM thermal settings, and updated tray **Game Mode** clicks to open AxePower directly to the Game Mode page.
+
+[Full release notes and setup requirements](CHANGELOG.md#217---2026-12-10)
 
 ## What's new in v2.1.6
 

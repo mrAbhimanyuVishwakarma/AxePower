@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using AxePower.App.Services;
 using AxePower.Core.Models.Music;
 using AxePower.Core.Services;
@@ -19,26 +18,36 @@ using Microsoft.Win32;
 namespace AxePower.App.ViewModels.Music;
 
 /// <summary>
-/// Controls which tab is active in the right-side panel: current playback queue or library songs list.
+/// Controls which division is active in the right-side Music panel.
 /// </summary>
 public enum RightPanelTab
 {
-    Queued,
-    Songs
-}
-
-public enum MusicBrowseMode
-{
-    Local,
-    YouTube
+    UpNext,
+    LocalSongs,
+    LastPlayed
 }
 
 /// <summary>
-/// The Music page view model. Hosts Now Playing, the dynamic Library section (4 columns with queue open,
-/// 6 columns with queue closed), right-side dual Queued / Songs drawer, and playlist creation.
+/// Sort options shown exclusively in the Local Songs division.
+/// </summary>
+public enum LocalSongSortField
+{
+    Name,
+    Artist,
+    FileType
+}
+
+public sealed record LibraryFolderItem(string Name, string FullPath);
+
+/// <summary>
+/// The Music page view model. Pairs a focused Echo-style Now Playing hero on the left
+/// with a three-division right panel: Up Next, Local Songs (with sort filter), and Last Played.
 /// </summary>
 public partial class MusicViewModel : ObservableObject
 {
+    private const int MaxLocalSongsTotal = 5000;
+    private const int LocalAutoPlayBatchSize = 5;
+
     private readonly SettingsService? _settingsService;
     private readonly ProviderRegistry? _providers;
     private readonly IStreamResolver? _resolver;
@@ -47,10 +56,18 @@ public partial class MusicViewModel : ObservableObject
     private readonly RecentSearchesService? _searches;
     private readonly IEchoMusicService? _echoMusic;
     private readonly NotificationService? _notifications;
-    private bool _applyingAmbientSettings;
+    private readonly List<SongItemViewModel> _allLocalSongs = new();
+    private readonly Random _random = new();
 
-    /// <summary>Cancels a search that a newer one has replaced.</summary>
-    private CancellationTokenSource? _searchCts;
+    private bool _applyingAmbientSettings;
+    private bool _syncingAutoPlay;
+    private bool _settingSearchQuietly;
+    private bool _singleTrackQueueMigrated;
+    private Guid? _lastAutoPlaySeedKey;
+    private readonly HashSet<string> _autoQueuedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _libraryScanCts;
+    private CancellationTokenSource? _localThumbsCts;
+    private CancellationTokenSource? _recentThumbsCts;
 
     public MusicViewModel(
         NowPlayingViewModel nowPlaying,
@@ -66,6 +83,7 @@ public partial class MusicViewModel : ObservableObject
         NotificationService? notifications = null)
     {
         NowPlaying = nowPlaying;
+
         var services = (Application.Current as App)?.Services;
         _settingsService = settingsService ?? services?.GetService<SettingsService>();
         _providers = providers ?? services?.GetService<ProviderRegistry>();
@@ -80,12 +98,6 @@ public partial class MusicViewModel : ObservableObject
         Lyrics = lyrics ?? services?.GetService<LyricsViewModel>();
         Ambient = ambient ?? services?.GetService<AmbientModeViewModel>();
 
-        NowPlaying.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(NowPlayingViewModel.QueueSummary))
-                OnPropertyChanged(nameof(RightPanelSubtitle));
-        };
-
         var savedPath = _settingsService?.GetSettings().Music.PlaylistFolder;
         _selectedPlaylistPath = !string.IsNullOrWhiteSpace(savedPath) && Directory.Exists(savedPath)
             ? savedPath
@@ -97,11 +109,23 @@ public partial class MusicViewModel : ObservableObject
         AmbientIdleMinutes = music?.AmbientIdleMinutes ?? 2;
         _applyingAmbientSettings = false;
 
-        InitializeLibrary();
-        LoadRecentSearches();
+        _isAutoPlayOn = music?.Providers?.DiscoveryEnabled ?? false;
+        _singleTrackQueueMigrated = music?.SingleTrackQueueMigrated ?? false;
+
+        NowPlaying.PropertyChanged += OnNowPlayingPropertyChanged;
+
+        LoadManagedFolders();
+        RefreshLocalSongsLibrary();
+        LoadRecentPlays();
+        MaybeMigrateLegacyLocalQueue();
     }
 
-    /// <summary>The page is on screen: follow the recently played list while it is.</summary>
+    public NowPlayingViewModel NowPlaying { get; }
+    public SourcesViewModel? Sources { get; }
+    public ShortcutsViewModel? Shortcuts { get; }
+    public LyricsViewModel? Lyrics { get; }
+    public AmbientModeViewModel? Ambient { get; }
+
     public void Activate()
     {
         if (_recent == null) return;
@@ -115,31 +139,22 @@ public partial class MusicViewModel : ObservableObject
         if (_recent != null) _recent.Changed -= OnRecentChanged;
     }
 
-    public NowPlayingViewModel NowPlaying { get; }
-
-    /// <summary>The Sources list shown in Music Settings. Null only in a design-time view.</summary>
-    public SourcesViewModel? Sources { get; }
-
-    /// <summary>The Shortcuts list shown in Music Settings. Null only in a design-time view.</summary>
-    public ShortcutsViewModel? Shortcuts { get; }
-
-    public LyricsViewModel? Lyrics { get; }
-
-    public AmbientModeViewModel? Ambient { get; }
+    // ── Header source switcher & drawer toggle ─────────────────────────────
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(QueueToggleLabel), nameof(LibraryColumns))]
+    [NotifyPropertyChangedFor(nameof(QueueToggleLabel), nameof(ShowQueuePanel))]
     private bool _isQueueOpen = true;
 
-    public string QueueToggleLabel => IsQueueOpen ? "Hide queue" : "Show queue";
-
-    /// <summary>
-    /// 4 columns when queue is open, 6 columns when queue is closed.
-    /// </summary>
-    public int LibraryColumns => IsQueueOpen ? 4 : 6;
+    public string QueueToggleLabel => IsQueueOpen ? "Hide panel" : "Show panel";
+    public bool ShowQueuePanel => IsQueueOpen && !NowPlaying.IsExternalEchoActive;
+    public bool IsEchoModeActive => NowPlaying.IsExternalEchoActive;
+    public bool IsLocalSourceSelected => !NowPlaying.IsExternalEchoActive;
 
     [RelayCommand]
     private void ToggleQueue() => IsQueueOpen = !IsQueueOpen;
+
+    [RelayCommand]
+    private void SelectLocalMusic() => NowPlaying.SwitchToLocalMode();
 
     [RelayCommand]
     private void OpenEchoMusic()
@@ -160,94 +175,563 @@ public partial class MusicViewModel : ObservableObject
         }
     }
 
-    // ── Right Panel Tab Selector (Queued vs Songs) ─────────────────────────
+    // ── Right Panel 3-Division Tabs (Up Next | Local Songs | Last Played) ───
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsQueueTabSelected), nameof(IsSongsTabSelected), nameof(RightPanelSubtitle))]
-    private RightPanelTab _currentTab = RightPanelTab.Queued;
+    [NotifyPropertyChangedFor(nameof(IsUpNextTabSelected), nameof(IsLocalSongsTabSelected), nameof(IsLastPlayedTabSelected))]
+    private RightPanelTab _currentTab = RightPanelTab.UpNext;
 
-    public bool IsQueueTabSelected
+    public bool IsUpNextTabSelected
     {
-        get => CurrentTab == RightPanelTab.Queued;
-        set { if (value) CurrentTab = RightPanelTab.Queued; }
+        get => CurrentTab == RightPanelTab.UpNext;
+        set { if (value) CurrentTab = RightPanelTab.UpNext; }
     }
 
-    public bool IsSongsTabSelected
+    public bool IsLocalSongsTabSelected
     {
-        get => CurrentTab == RightPanelTab.Songs;
-        set { if (value) CurrentTab = RightPanelTab.Songs; }
+        get => CurrentTab == RightPanelTab.LocalSongs;
+        set { if (value) CurrentTab = RightPanelTab.LocalSongs; }
     }
 
-    public string RightPanelSubtitle
+    public bool IsLastPlayedTabSelected
     {
-        get
+        get => CurrentTab == RightPanelTab.LastPlayed;
+        set { if (value) CurrentTab = RightPanelTab.LastPlayed; }
+    }
+
+    [RelayCommand]
+    private void BrowseLocalSongs()
+    {
+        CurrentTab = RightPanelTab.LocalSongs;
+        if (!IsQueueOpen) IsQueueOpen = true;
+    }
+
+    // ── Top-Right Search Bar (filters Local Songs) ─────────────────────────
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLocalSearchText))]
+    private string _searchLocalText = string.Empty;
+
+    public bool HasLocalSearchText => !string.IsNullOrWhiteSpace(SearchLocalText);
+
+    partial void OnSearchLocalTextChanged(string value)
+    {
+        ApplyLocalSongsFilterAndSort();
+        if (!_settingSearchQuietly && !string.IsNullOrWhiteSpace(value))
         {
-            if (CurrentTab == RightPanelTab.Queued)
-                return NowPlaying.QueueSummary;
-            if (SelectedLibraryItem != null)
-                return $"{SelectedLibraryItem.Query ?? SelectedLibraryItem.Title} • {SelectedLibraryItem.SongCount} track{(SelectedLibraryItem.SongCount == 1 ? "" : "s")}";
-            return "Select a playlist or folder";
+            CurrentTab = RightPanelTab.LocalSongs;
+            if (!IsQueueOpen) IsQueueOpen = true;
         }
     }
 
-    // ── Library Collections & Selected Songs ───────────────────────────────
+    [RelayCommand]
+    private void ClearLocalSearch()
+    {
+        _settingSearchQuietly = true;
+        try { SearchLocalText = string.Empty; }
+        finally { _settingSearchQuietly = false; }
+        ApplyLocalSongsFilterAndSort();
+    }
 
-    private readonly ObservableCollection<LibraryItemViewModel> _localLibraryItems = new();
-    private readonly ObservableCollection<LibraryItemViewModel> _youtubeLibraryItems = new();
-
-    /// <summary>Only the collections for the selected source mode are exposed to the view.</summary>
-    public ObservableCollection<LibraryItemViewModel> LibraryItems { get; } = new();
+    // ── Division 1: Up Next (Playing from + Auto-play + Clear queue) ────────
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLocalMode), nameof(IsYouTubeMode), nameof(BrowseTitle),
-        nameof(BrowseEmptyMessage), nameof(LibraryItemsSummary), nameof(RecentPlaysEmptyMessage))]
-    private MusicBrowseMode _browseMode = MusicBrowseMode.Local;
+    [NotifyPropertyChangedFor(nameof(HasQueueSource))]
+    private string _queueSourceName = "Local Music";
 
-    public bool IsLocalMode
-    {
-        get => BrowseMode == MusicBrowseMode.Local;
-        set { if (value) BrowseMode = MusicBrowseMode.Local; }
-    }
-
-    public bool IsYouTubeMode
-    {
-        get => BrowseMode == MusicBrowseMode.YouTube;
-        set { if (value) BrowseMode = MusicBrowseMode.YouTube; }
-    }
-
-    public string BrowseTitle => IsLocalMode ? "Local Library & Playlists" : "YouTube Music Results";
-
-    public string BrowseEmptyMessage => IsLocalMode
-        ? "No local music yet. Add a folder or create a playlist."
-        : "Search YouTube Music to see songs here.";
-
-    public bool HasLibraryItems => LibraryItems.Count > 0;
+    public bool HasQueueSource => NowPlaying.HasQueue && !string.IsNullOrWhiteSpace(QueueSourceName);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RightPanelSubtitle))]
-    private LibraryItemViewModel? _selectedLibraryItem;
+    private bool _isAutoPlayOn;
 
-    public ObservableCollection<SongItemViewModel> SelectedSongs { get; } = new();
-
-    public string LibraryItemsSummary => $"{LibraryItems.Count} collection{(LibraryItems.Count == 1 ? "" : "s")}";
-
-    partial void OnBrowseModeChanged(MusicBrowseMode value)
+    partial void OnIsAutoPlayOnChanged(bool value)
     {
-        ShowBrowseMode(value);
-        LoadRecentPlays();
-        if (value == MusicBrowseMode.YouTube) ShowLastSearch();
+        if (_syncingAutoPlay) return;
+
+        if (_settingsService != null)
+        {
+            var settings = _settingsService.GetSettings();
+            if (settings.Music.Providers.DiscoveryEnabled != value)
+            {
+                settings.Music.Providers.DiscoveryEnabled = value;
+                _settingsService.SaveSettings(settings);
+            }
+        }
+
+        _syncingAutoPlay = true;
+        try
+        {
+            if (NowPlaying.IsDiscoveryOn != value)
+                NowPlaying.IsDiscoveryOn = value;
+        }
+        finally
+        {
+            _syncingAutoPlay = false;
+        }
+
+        if (value)
+        {
+            MarkSingleTrackQueueMigrated();
+            ConsiderLocalAutoPlay();
+        }
+        else
+        {
+            _lastAutoPlaySeedKey = null;
+            RemoveAutoQueuedUpcomingTracks();
+        }
     }
 
-    // ── Last played ─────────────────────────────────────────────────────────
+    private void OnNowPlayingPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NowPlayingViewModel.IsExternalEchoActive))
+        {
+            OnPropertyChanged(nameof(ShowQueuePanel));
+            OnPropertyChanged(nameof(IsEchoModeActive));
+            OnPropertyChanged(nameof(IsLocalSourceSelected));
+            return;
+        }
 
-    /// <summary>Songs played most recently in the mode on show: local files, or YouTube Music.</summary>
+        if (e.PropertyName == nameof(NowPlayingViewModel.HasQueue))
+        {
+            if (!NowPlaying.HasQueue)
+            {
+                _autoQueuedPaths.Clear();
+                _lastAutoPlaySeedKey = null;
+            }
+            OnPropertyChanged(nameof(HasQueueSource));
+        }
+
+        if (e.PropertyName == nameof(NowPlayingViewModel.IsDiscoveryOn) && !_syncingAutoPlay)
+        {
+            _syncingAutoPlay = true;
+            try { IsAutoPlayOn = NowPlaying.IsDiscoveryOn; }
+            finally { _syncingAutoPlay = false; }
+        }
+
+        if (e.PropertyName is nameof(NowPlayingViewModel.Queue) or nameof(NowPlayingViewModel.HasQueue))
+        {
+            MaybeMigrateLegacyLocalQueue();
+        }
+
+        if (e.PropertyName is nameof(NowPlayingViewModel.IsPlaying)
+            or nameof(NowPlayingViewModel.RemainingQueueCount)
+            or nameof(NowPlayingViewModel.Repeat)
+            or nameof(NowPlayingViewModel.Queue)
+            or nameof(NowPlayingViewModel.HasCurrent))
+        {
+            ConsiderLocalAutoPlay();
+        }
+    }
+
+    private void MarkSingleTrackQueueMigrated()
+    {
+        if (_singleTrackQueueMigrated) return;
+        _singleTrackQueueMigrated = true;
+        if (_settingsService == null) return;
+
+        var settings = _settingsService.GetSettings();
+        if (!settings.Music.SingleTrackQueueMigrated)
+        {
+            settings.Music.SingleTrackQueueMigrated = true;
+            _settingsService.SaveSettings(settings, notifyListeners: false);
+        }
+    }
+
+    private void MaybeMigrateLegacyLocalQueue()
+    {
+        if (_singleTrackQueueMigrated || NowPlaying.HasUserModifiedQueue || NowPlaying.IsExternalEchoActive)
+            return;
+
+        if (NowPlaying.Queue.Count == 0)
+            return;
+
+        if (NowPlaying.Queue.Count == 1)
+        {
+            MarkSingleTrackQueueMigrated();
+            return;
+        }
+
+        if (IsAutoPlayOn
+            || NowPlaying.Repeat != RepeatMode.Off
+            || !string.Equals(QueueSourceName, "Local Music", StringComparison.Ordinal)
+            || !NowPlaying.Queue.All(q => q.Item.Track.IsLocal))
+        {
+            return;
+        }
+
+        MarkSingleTrackQueueMigrated();
+
+        int currentIndex = -1;
+        for (int i = 0; i < NowPlaying.Queue.Count; i++)
+        {
+            if (NowPlaying.Queue[i].IsCurrent)
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+        if (currentIndex < 0) currentIndex = 0;
+
+        var staleOthers = Enumerable.Range(0, NowPlaying.Queue.Count).Where(i => i != currentIndex).ToList();
+        if (staleOthers.Count > 0)
+            NowPlaying.RemoveQueuedIndicesDescending(staleOthers);
+    }
+
+    private void ConsiderLocalAutoPlay()
+    {
+        if (!IsAutoPlayOn || NowPlaying.IsExternalEchoActive || NowPlaying.Repeat != RepeatMode.Off)
+            return;
+
+        if (!NowPlaying.IsPlaying || NowPlaying.Queue.Count == 0 || NowPlaying.RemainingQueueCount != 0)
+            return;
+
+        var current = NowPlaying.Queue.FirstOrDefault(q => q.IsCurrent);
+        if (current == null || !current.Item.Track.IsLocal || _lastAutoPlaySeedKey == current.Key)
+            return;
+
+        if (_allLocalSongs.Count <= 1) return;
+
+        var queuedPaths = NowPlaying.Queue
+            .Select(q => q.Item.Track.Path)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidates = _allLocalSongs
+            .Where(s => !string.IsNullOrWhiteSpace(s.Path) && !queuedPaths.Contains(s.Path) && File.Exists(s.Path))
+            .ToList();
+
+        if (candidates.Count == 0) return;
+
+        _lastAutoPlaySeedKey = current.Key;
+
+        string currentArtist = current.Artist;
+        string currentAlbum = current.Item.Track.Album ?? string.Empty;
+        string currentExt = Path.GetExtension(current.Item.Track.Path).TrimStart('.');
+
+        bool hasRealArtist = !string.IsNullOrWhiteSpace(currentArtist)
+            && !string.Equals(currentArtist, "Unknown Artist", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(currentArtist, "Local Music", StringComparison.OrdinalIgnoreCase);
+
+        // Prioritize same artist, then same album, then same file type, with mild variety.
+        var picked = candidates
+            .OrderByDescending(s => hasRealArtist && string.Equals(s.Artist, currentArtist, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(s => !string.IsNullOrWhiteSpace(currentAlbum) && string.Equals(s.Album, currentAlbum, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(s => !string.IsNullOrWhiteSpace(currentExt) && string.Equals(s.FileType, currentExt, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(_ => _random.Next())
+            .Take(LocalAutoPlayBatchSize)
+            .ToList();
+
+        var tracks = ToTracks(picked);
+        if (tracks.Count > 0)
+        {
+            foreach (var track in tracks)
+            {
+                if (!string.IsNullOrWhiteSpace(track.Path))
+                    _autoQueuedPaths.Add(track.Path);
+            }
+            NowPlaying.QueueTracks(tracks);
+        }
+    }
+
+    private void RemoveAutoQueuedUpcomingTracks()
+    {
+        if (_autoQueuedPaths.Count == 0 || NowPlaying.Queue.Count == 0)
+        {
+            _autoQueuedPaths.Clear();
+            return;
+        }
+
+        int currentIndex = -1;
+        for (int i = 0; i < NowPlaying.Queue.Count; i++)
+        {
+            if (NowPlaying.Queue[i].IsCurrent)
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        var toRemove = new List<int>();
+        for (int i = currentIndex + 1; i < NowPlaying.Queue.Count; i++)
+        {
+            string? path = NowPlaying.Queue[i].Item.Track.Path;
+            if (!string.IsNullOrWhiteSpace(path) && _autoQueuedPaths.Contains(path))
+                toRemove.Add(i);
+        }
+
+        _autoQueuedPaths.Clear();
+        if (toRemove.Count > 0)
+            NowPlaying.RemoveQueuedIndicesDescending(toRemove);
+    }
+
+    // ── Division 2: Local Songs + Sort Filter (Name | Artist | File Type) ──
+
+    public ObservableCollection<SongItemViewModel> LocalSongs { get; } = new();
+    public ObservableCollection<LibraryFolderItem> ManagedFolders { get; } = new();
+
+    public bool HasLocalSongs => LocalSongs.Count > 0;
+    public bool HasExtraFolders => ManagedFolders.Count > 0;
+
+    [ObservableProperty]
+    private bool _isScanningLibrary;
+
+    [ObservableProperty]
+    private string _localSongsSummary = "Scanning library…";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSortByName), nameof(IsSortByArtist), nameof(IsSortByFileType))]
+    private LocalSongSortField _localSortField = LocalSongSortField.Name;
+
+    public bool IsSortByName
+    {
+        get => LocalSortField == LocalSongSortField.Name;
+        set { if (value) SetSortField(LocalSongSortField.Name); }
+    }
+
+    public bool IsSortByArtist
+    {
+        get => LocalSortField == LocalSongSortField.Artist;
+        set { if (value) SetSortField(LocalSongSortField.Artist); }
+    }
+
+    public bool IsSortByFileType
+    {
+        get => LocalSortField == LocalSongSortField.FileType;
+        set { if (value) SetSortField(LocalSongSortField.FileType); }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocalSortDirectionGlyph), nameof(LocalSortDirectionLabel))]
+    private bool _localSortAscending = true;
+
+    public string LocalSortDirectionGlyph => LocalSortAscending ? "\uE74A" : "\uE74B";
+    public string LocalSortDirectionLabel => LocalSortAscending ? "Ascending (A to Z)" : "Descending (Z to A)";
+
+    private void SetSortField(LocalSongSortField field)
+    {
+        if (LocalSortField == field) return;
+        LocalSortField = field;
+        ApplyLocalSongsFilterAndSort();
+    }
+
+    [RelayCommand]
+    private void ToggleSortDirection()
+    {
+        LocalSortAscending = !LocalSortAscending;
+        ApplyLocalSongsFilterAndSort();
+    }
+
+    [RelayCommand]
+    public Task PlayAllLocalSongs() =>
+        LocalSongs.Count == 0 ? Task.CompletedTask : PlayTracksAsync(LocalSongs.ToList(), LocalSongs[0], "Local Songs");
+
+    [RelayCommand]
+    public Task QueueAllLocalSongs() => QueueSongsAsync(LocalSongs);
+
+    [RelayCommand]
+    public Task PlaySong(SongItemViewModel? song) =>
+        song == null ? Task.CompletedTask : PlayTracksAsync(new[] { song }, song, "Local Songs");
+
+    [RelayCommand]
+    public Task QueueSong(SongItemViewModel? song) =>
+        song == null ? Task.CompletedTask : QueueSongsAsync(new[] { song });
+
+    private Task QueueSongsAsync(IEnumerable<SongItemViewModel> songs)
+    {
+        MarkSingleTrackQueueMigrated();
+        var tracks = ToTracks(songs);
+        if (tracks.Count > 0)
+        {
+            foreach (var track in tracks)
+            {
+                if (!string.IsNullOrWhiteSpace(track.Path))
+                    _autoQueuedPaths.Remove(track.Path);
+            }
+            NowPlaying.QueueTracks(tracks);
+        }
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    public void AddFolderToLibrary()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Add music folders to Local Songs",
+            Multiselect = true,
+            InitialDirectory = Directory.Exists(MyMusicFolder)
+                ? MyMusicFolder
+                : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        bool addedAny = false;
+        SaveLibraryFolders(folders =>
+        {
+            foreach (string folder in dialog.FolderNames)
+            {
+                if (!Directory.Exists(folder)) continue;
+                if (SamePath(folder, MyMusicFolder)) continue;
+                if (folders.Any(f => SamePath(f, folder))) continue;
+                folders.Add(folder);
+                addedAny = true;
+            }
+        });
+
+        if (!addedAny)
+        {
+            CurrentTab = RightPanelTab.LocalSongs;
+            return;
+        }
+
+        LoadManagedFolders();
+        RefreshLocalSongsLibrary();
+        CurrentTab = RightPanelTab.LocalSongs;
+        if (!IsQueueOpen) IsQueueOpen = true;
+    }
+
+    [RelayCommand]
+    public void RemoveLibraryFolder(string? folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath)) return;
+        SaveLibraryFolders(folders => folders.RemoveAll(f => SamePath(f, folderPath)));
+        LoadManagedFolders();
+        RefreshLocalSongsLibrary();
+    }
+
+    [RelayCommand]
+    public void RefreshLibrary()
+    {
+        LoadManagedFolders();
+        RefreshLocalSongsLibrary();
+    }
+
+    private void LoadManagedFolders()
+    {
+        ManagedFolders.Clear();
+        string myMusic = MyMusicFolder;
+        foreach (string folder in (_settingsService?.GetSettings().Music.LibraryFolders ?? new List<string>())
+                     .Where(f => !string.IsNullOrWhiteSpace(f) && !SamePath(f, myMusic))
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+            ManagedFolders.Add(new LibraryFolderItem(string.IsNullOrEmpty(name) ? folder : name, folder));
+        }
+        OnPropertyChanged(nameof(HasExtraFolders));
+    }
+
+    private void RefreshLocalSongsLibrary()
+    {
+        _libraryScanCts?.Cancel();
+        _libraryScanCts?.Dispose();
+        var cts = _libraryScanCts = new CancellationTokenSource();
+
+        var folders = GetLibraryDirectories();
+        IsScanningLibrary = true;
+        LocalSongsSummary = "Scanning local music…";
+
+        _ = Task.Run(() => ScanDirectories(folders, cts.Token), cts.Token).ContinueWith(t =>
+        {
+            if (cts.IsCancellationRequested || t.IsFaulted) return;
+            var (songs, truncated) = t.Result;
+            var dispatcher = Application.Current?.Dispatcher;
+            void Update()
+            {
+                if (cts.IsCancellationRequested) return;
+                _allLocalSongs.Clear();
+                _allLocalSongs.AddRange(songs);
+                IsScanningLibrary = false;
+                ApplyLocalSongsFilterAndSort(truncated);
+                ConsiderLocalAutoPlay();
+            }
+            if (dispatcher != null) dispatcher.BeginInvoke((Action)Update);
+            else Update();
+        }, TaskScheduler.Default);
+    }
+
+    private List<string> GetLibraryDirectories()
+    {
+        var dirs = new List<string>();
+        if (Directory.Exists(MyMusicFolder)) dirs.Add(MyMusicFolder);
+
+        foreach (string folder in _settingsService?.GetSettings().Music.LibraryFolders ?? new List<string>())
+        {
+            if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) && !dirs.Any(d => SamePath(d, folder)))
+                dirs.Add(folder);
+        }
+        return dirs;
+    }
+
+    private void ApplyLocalSongsFilterAndSort(bool truncated = false)
+    {
+        string filter = SearchLocalText?.Trim() ?? string.Empty;
+
+        IEnumerable<SongItemViewModel> query = _allLocalSongs;
+        if (filter.Length > 0)
+        {
+            query = query.Where(s =>
+                s.Title.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || s.Artist.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || s.Album.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || s.FileType.Contains(filter, StringComparison.OrdinalIgnoreCase));
+        }
+
+        IOrderedEnumerable<SongItemViewModel> sorted = (LocalSortField, LocalSortAscending) switch
+        {
+            (LocalSongSortField.Name, true) => query
+                .OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.FileType, StringComparer.OrdinalIgnoreCase),
+            (LocalSongSortField.Name, false) => query
+                .OrderByDescending(s => s.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(s => s.Artist, StringComparer.OrdinalIgnoreCase),
+            (LocalSongSortField.Artist, true) => query
+                .OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.FileType, StringComparer.OrdinalIgnoreCase),
+            (LocalSongSortField.Artist, false) => query
+                .OrderByDescending(s => s.Artist, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            (LocalSongSortField.FileType, true) => query
+                .OrderBy(s => s.FileType, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase),
+            (LocalSongSortField.FileType, false) => query
+                .OrderByDescending(s => s.FileType, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            _ => query.OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase)
+        };
+
+        var result = sorted.ToList();
+        LocalSongs.Clear();
+        for (int i = 0; i < result.Count; i++)
+        {
+            result[i].Number = i + 1;
+            LocalSongs.Add(result[i]);
+        }
+
+        OnPropertyChanged(nameof(HasLocalSongs));
+
+        if (!IsScanningLibrary)
+        {
+            int total = _allLocalSongs.Count;
+            LocalSongsSummary = filter.Length > 0
+                ? $"{result.Count} of {total}{(truncated ? "+" : "")} songs"
+                : $"{total}{(truncated ? "+" : "")} song{(total == 1 ? "" : "s")}";
+        }
+
+        LoadSongThumbnails(result, isLocalLibrary: true);
+    }
+
+    // ── Division 3: Last Played ─────────────────────────────────────────────
+
     public ObservableCollection<SongItemViewModel> RecentPlays { get; } = new();
-
     public bool HasRecentPlays => RecentPlays.Count > 0;
+    public string RecentPlaysSummary => RecentPlays.Count == 0
+        ? "No recent plays"
+        : $"{RecentPlays.Count} recent";
 
-    public string RecentPlaysEmptyMessage => IsLocalMode
-        ? "Songs you play from your library will show up here."
-        : "Songs you play from YouTube Music will show up here.";
+    public string RecentPlaysEmptyMessage => "Songs you play locally will show up here.";
 
     private void OnRecentChanged(object? sender, EventArgs e) =>
         Application.Current?.Dispatcher.BeginInvoke(LoadRecentPlays);
@@ -258,7 +742,7 @@ public partial class MusicViewModel : ObservableObject
         if (_recent != null)
         {
             int number = 1;
-            foreach (var play in _recent.Get(streamed: IsYouTubeMode))
+            foreach (var play in _recent.Get(streamed: false))
             {
                 var track = play.ToTrack();
                 RecentPlays.Add(new SongItemViewModel
@@ -274,129 +758,61 @@ public partial class MusicViewModel : ObservableObject
             }
         }
         OnPropertyChanged(nameof(HasRecentPlays));
+        OnPropertyChanged(nameof(RecentPlaysSummary));
+        LoadSongThumbnails(RecentPlays.ToList(), isLocalLibrary: false);
     }
 
-    /// <summary>Plays from a Last played row onward, so the rest of the history follows it.</summary>
     [RelayCommand]
     public Task PlayRecent(SongItemViewModel? song) =>
-        song == null ? Task.CompletedTask : PlayListAsync(RecentPlays.ToList(), song);
+        song == null ? Task.CompletedTask : PlayTracksAsync(new[] { song }, song, "Last Played");
 
     [RelayCommand]
     public Task QueueRecent(SongItemViewModel? song) => QueueSong(song);
 
-    // ── Ambient Mode as a screensaver ───────────────────────────────────────
-
-    /// <summary>The idle times offered in Music Settings, in minutes.</summary>
-    public IReadOnlyList<int> AmbientIdleChoices { get; } = new[] { 1, 2, 5, 10 };
-
-    [ObservableProperty]
-    private bool _ambientAutoEnter;
-
-    [ObservableProperty]
-    private int _ambientIdleMinutes = 2;
-
-    partial void OnAmbientAutoEnterChanged(bool value) => SaveAmbientSettings();
-
-    partial void OnAmbientIdleMinutesChanged(int value) => SaveAmbientSettings();
-
-    private void SaveAmbientSettings()
+    [RelayCommand]
+    public void ClearRecentPlays()
     {
-        if (_applyingAmbientSettings || _settingsService == null) return;
-        var settings = _settingsService.GetSettings();
-        settings.Music.AmbientAutoEnter = AmbientAutoEnter;
-        settings.Music.AmbientIdleMinutes = AmbientIdleMinutes;
-        _settingsService.SaveSettings(settings);
+        _recent?.Clear();
+        LoadRecentPlays();
     }
 
-    [RelayCommand]
-    private void ShowLocalMode() => BrowseMode = MusicBrowseMode.Local;
+    // ── Playback helpers & drag-drop ────────────────────────────────────────
 
-    [RelayCommand]
-    private void ShowYouTubeMode() => BrowseMode = MusicBrowseMode.YouTube;
-
-    private void ShowBrowseMode(MusicBrowseMode mode)
+    public Task HandleDropAsync(IReadOnlyList<string> paths, bool onQueue)
     {
-        foreach (var item in LibraryItems) item.IsSelected = false;
-        LibraryItems.Clear();
-
-        var source = mode == MusicBrowseMode.Local ? _localLibraryItems : _youtubeLibraryItems;
-        foreach (var item in source) LibraryItems.Add(item);
-
-        SelectedLibraryItem = null;
-        SelectedSongs.Clear();
-        OnPropertyChanged(nameof(HasLibraryItems));
-        OnPropertyChanged(nameof(LibraryItemsSummary));
-        OnPropertyChanged(nameof(RightPanelSubtitle));
+        MarkSingleTrackQueueMigrated();
+        if (!onQueue)
+        {
+            _autoQueuedPaths.Clear();
+            _lastAutoPlaySeedKey = null;
+            QueueSourceName = "Dropped Files";
+        }
+        return onQueue ? NowPlaying.AddPathsAsync(paths) : NowPlaying.OpenPathsAsync(paths);
     }
 
-    // ── Commands ────────────────────────────────────────────────────────────
-
-    [RelayCommand]
-    public void SelectLibraryItem(LibraryItemViewModel? item)
+    private async Task PlayTracksAsync(IReadOnlyList<SongItemViewModel> list, SongItemViewModel start, string sourceName)
     {
-        if (item == null) return;
-
-        foreach (var it in LibraryItems)
-            it.IsSelected = it == item;
-
-        SelectedLibraryItem = item;
-        SelectedSongs.Clear();
-        foreach (var s in item.Songs)
-            SelectedSongs.Add(s);
-
-        // Switch to Songs tab in the right panel so user immediately sees the songs list
-        CurrentTab = RightPanelTab.Songs;
-        if (!IsQueueOpen) IsQueueOpen = true;
-
-        OnPropertyChanged(nameof(RightPanelSubtitle));
-    }
-
-    [RelayCommand]
-    public async Task PlayLibraryItemDirect(LibraryItemViewModel? item)
-    {
-        if (item == null || item.Songs.Count == 0) return;
-        SelectLibraryItem(item);
-        await PlayListAsync(item.Songs, item.Songs[0]);
-    }
-
-    [RelayCommand]
-    public Task PlaySelectedSongs() =>
-        SelectedSongs.Count == 0 ? Task.CompletedTask : PlayListAsync(SelectedSongs, SelectedSongs[0]);
-
-    [RelayCommand]
-    public Task QueueSelectedSongs()
-    {
-        var tracks = ToTracks(SelectedSongs);
-        if (tracks.Count > 0) NowPlaying.QueueTracks(tracks);
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    public Task PlaySong(SongItemViewModel? song) =>
-        song == null ? Task.CompletedTask : PlayListAsync(SelectedSongs, song);
-
-    /// <summary>
-    /// Plays a list starting at one row. The whole list becomes the queue, so "play this one"
-    /// still leaves the rest of the album or the search results behind it.
-    /// </summary>
-    private async Task PlayListAsync(IReadOnlyList<SongItemViewModel> list, SongItemViewModel start)
-    {
+        MarkSingleTrackQueueMigrated();
         NowPlaying.ErrorMessage = null;
 
         var rows = list.Contains(start) ? list.ToList() : new List<SongItemViewModel> { start };
-        var tracks = ToTracks(rows);
+        var playableRows = rows.Where(Playable).ToList();
+        var tracks = ToTracks(playableRows);
         if (tracks.Count == 0)
         {
-            NowPlaying.ErrorMessage = "These tracks are no longer available.";
+            NowPlaying.ErrorMessage = rows.Count == 1
+                ? "This track is no longer available on disk."
+                : "These tracks are no longer available on disk.";
             return;
         }
 
-        // The index has to be found in the list that survived filtering, not the original one.
-        int index = Math.Max(0, rows.Where(Playable).ToList().IndexOf(start));
+        _autoQueuedPaths.Clear();
+        _lastAutoPlaySeedKey = null;
+        QueueSourceName = sourceName;
+        int index = Math.Max(0, playableRows.IndexOf(start));
         await NowPlaying.OpenTracksAsync(tracks, index);
     }
 
-    /// <summary>Rows that can actually be played: a file that still exists, or a source track.</summary>
     private static bool Playable(SongItemViewModel song) =>
         song.Track is { IsLocal: false } || File.Exists(song.Path);
 
@@ -407,15 +823,12 @@ public partial class MusicViewModel : ObservableObject
         {
             if (song.Track is { IsLocal: false } remote) { tracks.Add(remote); continue; }
             if (!File.Exists(song.Path)) continue;
-
-            // A local row only carries its path; the player reads the file's own tags when it
-            // opens it, so a placeholder track here would be overwritten anyway.
-            tracks.Add(song.Track ?? ReadLocalTrack(song));
+            tracks.Add(song.Track ?? ReadFallbackTrack(song));
         }
         return tracks;
     }
 
-    private Track ReadLocalTrack(SongItemViewModel song) => new(
+    private static Track ReadFallbackTrack(SongItemViewModel song) => new(
         Id: 0,
         Path: song.Path,
         Title: song.Title,
@@ -432,102 +845,71 @@ public partial class MusicViewModel : ObservableObject
         CoverKey: null,
         Liked: false);
 
-    [RelayCommand]
-    public Task QueueSong(SongItemViewModel? song)
+    private void LoadSongThumbnails(IReadOnlyList<SongItemViewModel> rows, bool isLocalLibrary)
     {
-        if (song == null) return Task.CompletedTask;
+        ref var slot = ref (isLocalLibrary ? ref _localThumbsCts : ref _recentThumbsCts);
+        slot?.Cancel();
+        slot?.Dispose();
+        slot = null;
 
-        var tracks = ToTracks(new[] { song });
-        if (tracks.Count > 0) NowPlaying.QueueTracks(tracks);
-        return Task.CompletedTask;
-    }
+        var pending = rows.Where(r => r.CoverImage == null && r.Track != null).ToList();
+        if (pending.Count == 0) return;
 
-    // ── Playlist Path & Creation ─────────────────────────────────────────────
-
-    [ObservableProperty]
-    private string _selectedPlaylistPath = string.Empty;
-
-    [ObservableProperty]
-    private bool _isCreatePlaylistOpen;
-
-    [ObservableProperty]
-    private string _newPlaylistName = "My Playlist";
-
-    [RelayCommand]
-    public void OpenCreatePlaylistDialog()
-    {
-        int count = _localLibraryItems.Count(i => i.Path?.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) == true);
-        NewPlaylistName = count == 0 ? "My Playlist" : $"Playlist {count + 1}";
-        IsCreatePlaylistOpen = true;
-    }
-
-    [RelayCommand]
-    public void CancelCreatePlaylist()
-    {
-        IsCreatePlaylistOpen = false;
-    }
-
-    [RelayCommand]
-    public void ConfirmCreatePlaylist()
-    {
-        try
+        var cts = slot = new CancellationTokenSource();
+        var dispatcher = Application.Current?.Dispatcher;
+        _ = Task.Run(async () =>
         {
-            string name = string.IsNullOrWhiteSpace(NewPlaylistName) ? "New Playlist" : NewPlaylistName.Trim();
-            foreach (char c in Path.GetInvalidFileNameChars())
-                name = name.Replace(c, '_');
-
-            string dir = SelectedPlaylistPath;
-            if (!Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            string filePath = Path.Combine(dir, $"{name}.m3u");
-            if (!File.Exists(filePath))
+            using var throttle = new SemaphoreSlim(2, 2);
+            var tasks = pending.Select(async row =>
             {
-                File.WriteAllText(filePath, "#EXTM3U\n");
-            }
-
-            var item = new LibraryItemViewModel
-            {
-                Title = name,
-                Subtitle = "0 tracks • Local Playlist",
-                Path = filePath,
-                IconGlyph = "\uE8FD",
-                GradientBrush = CreateGradient("#0EA5E9", "#0369A1")
-            };
-
-            _localLibraryItems.Insert(0, item);
-            IsCreatePlaylistOpen = false;
-            BrowseMode = MusicBrowseMode.Local;
-            ShowBrowseMode(BrowseMode);
-            SelectLibraryItem(item);
-        }
-        catch (Exception ex)
-        {
-            NowPlaying.ErrorMessage = AxePower.Core.Services.Outcomes.UserMessages.Failed("Create the playlist", ex).Text;
-        }
+                if (cts.IsCancellationRequested || row.Track == null) return;
+                await throttle.WaitAsync(cts.Token);
+                try
+                {
+                    if (cts.IsCancellationRequested) return;
+                    var img = await NowPlaying.ResolveRowThumbnailAsync(row.Track, cts.Token);
+                    if (img == null || cts.IsCancellationRequested) return;
+                    if (dispatcher != null)
+                        _ = dispatcher.BeginInvoke(() => { if (!cts.IsCancellationRequested) row.CoverImage = img; });
+                    else
+                        row.CoverImage = img;
+                }
+                catch (OperationCanceledException) { /* Thumbnail load canceled by newer library filter or view change. */ }
+                finally { throttle.Release(); }
+            });
+            await Task.WhenAll(tasks);
+        }, cts.Token);
     }
 
-    // ── Music Settings Dialog ───────────────────────────────────────────────
+    // ── Ambient Mode screensaver settings ───────────────────────────────────
 
-    [ObservableProperty]
-    private bool _isMusicSettingsOpen;
+    public IReadOnlyList<int> AmbientIdleChoices { get; } = new[] { 1, 2, 5, 10 };
 
-    [RelayCommand]
-    public void ToggleMusicSettings() => IsMusicSettingsOpen = !IsMusicSettingsOpen;
+    [ObservableProperty] private bool _ambientAutoEnter;
+    [ObservableProperty] private int _ambientIdleMinutes = 2;
 
-    [RelayCommand]
-    public void CloseMusicSettings() => IsMusicSettingsOpen = false;
+    partial void OnAmbientAutoEnterChanged(bool value) => SaveAmbientSettings();
+    partial void OnAmbientIdleMinutesChanged(int value) => SaveAmbientSettings();
 
-    // ── Mobile Connect / QR Remote Dialog ───────────────────────────────────
+    private void SaveAmbientSettings()
+    {
+        if (_applyingAmbientSettings || _settingsService == null) return;
+        var settings = _settingsService.GetSettings();
+        settings.Music.AmbientAutoEnter = AmbientAutoEnter;
+        settings.Music.AmbientIdleMinutes = AmbientIdleMinutes;
+        _settingsService.SaveSettings(settings);
+    }
 
-    [ObservableProperty]
-    private bool _isMobileConnectOpen;
+    // ── Music Settings & Mobile Connect Modals ──────────────────────────────
 
-    [RelayCommand]
-    public void ToggleMobileConnect() => IsMobileConnectOpen = !IsMobileConnectOpen;
+    [ObservableProperty] private string _selectedPlaylistPath = string.Empty;
+    [ObservableProperty] private bool _isMusicSettingsOpen;
+    [ObservableProperty] private bool _isMobileConnectOpen;
 
-    [RelayCommand]
-    public void CloseMobileConnect() => IsMobileConnectOpen = false;
+    [RelayCommand] public void ToggleMusicSettings() => IsMusicSettingsOpen = !IsMusicSettingsOpen;
+    [RelayCommand] public void CloseMusicSettings() => IsMusicSettingsOpen = false;
+    [RelayCommand] public void ToggleMobileConnect() => IsMobileConnectOpen = !IsMobileConnectOpen;
+    [RelayCommand] public void CloseMobileConnect() => IsMobileConnectOpen = false;
 
     [RelayCommand]
     public void ChangePlaylistPath()
@@ -535,7 +917,7 @@ public partial class MusicViewModel : ObservableObject
         var dlg = new OpenFolderDialog
         {
             Title = "Select Music & Playlist Folder",
-            InitialDirectory = Directory.Exists(SelectedPlaylistPath) ? SelectedPlaylistPath : Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
+            InitialDirectory = Directory.Exists(SelectedPlaylistPath) ? SelectedPlaylistPath : MyMusicFolder
         };
 
         if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FolderName))
@@ -545,356 +927,19 @@ public partial class MusicViewModel : ObservableObject
             {
                 var s = _settingsService.GetSettings();
                 s.Music.PlaylistFolder = dlg.FolderName;
-                if (!s.Music.LibraryFolders.Contains(dlg.FolderName))
+                if (!SamePath(dlg.FolderName, MyMusicFolder)
+                    && !s.Music.LibraryFolders.Any(f => SamePath(f, dlg.FolderName)))
+                {
                     s.Music.LibraryFolders.Add(dlg.FolderName);
+                }
                 _settingsService.SaveSettings(s);
             }
-            RefreshLibrary();
+            LoadManagedFolders();
+            RefreshLocalSongsLibrary();
         }
     }
 
-    // ── Online sources ─────────────────────────────────────────────
-
-    [ObservableProperty]
-    private string _searchYouTubeText = string.Empty;
-
-    [ObservableProperty]
-    private bool _isSearchingYouTube;
-
-    /// <summary>The source answering searches right now, for the search box placeholder.</summary>
-    public string SearchSourceName =>
-        _providers?.Active<IMetadataProvider>(ProviderKind.Metadata)?.Info.Name ?? "no source";
-
-    /// <summary>
-    /// Searches whichever source is active. The command keeps its old name so the existing
-    /// bindings and the search box carry on working.
-    /// </summary>
-    [RelayCommand]
-    public async Task SearchYouTubeAsync(string? query = null)
-    {
-        IsRecentSearchesOpen = false;
-        BrowseMode = MusicBrowseMode.YouTube;
-        var provider = _providers?.ById("youtube") as IMetadataProvider;
-        if (provider == null)
-        {
-            NowPlaying.ErrorMessage = "YouTube Music is unavailable.";
-            return;
-        }
-
-        string q = string.IsNullOrWhiteSpace(query) ? SearchYouTubeText : query;
-        if (string.IsNullOrWhiteSpace(q)) q = "Top Trending Songs";
-
-        _searchCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _searchCts = cts;
-
-        IsSearchingYouTube = true;
-        try
-        {
-            var tracks = await provider.SearchTracksAsync(q, limit: 30, cts.Token);
-            if (cts.IsCancellationRequested) return;
-
-            string name = provider.Info.Name;
-            var card = _youtubeLibraryItems.FirstOrDefault(i => i.Id == "youtube-search");
-            if (card == null)
-            {
-                card = new LibraryItemViewModel
-                {
-                    Id = "youtube-search",
-                    Title = name,
-                    IconGlyph = GlyphFor(provider.Info.Id),
-                    GradientBrush = GradientFor(provider.Info.Id)
-                };
-                _youtubeLibraryItems.Insert(0, card);
-            }
-
-            Fill(card, tracks, name);
-            card.Subtitle = Summary(card.Songs.Count, name);
-            card.Query = q;
-            ShowBrowseMode(MusicBrowseMode.YouTube);
-            SelectLibraryItem(card);
-            _ = UpdateRemoteCardCoverAsync(card, tracks.FirstOrDefault(), CancellationToken.None);
-
-            if (tracks.Count > 0)
-            {
-                _searches?.Add(q, tracks);
-                LoadRecentSearches();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by a newer request.
-        }
-        catch (Exception ex)
-        {
-            NowPlaying.ErrorMessage = AxePower.Core.Services.Outcomes.UserMessages.Failed("Search " + provider.Info.Name, ex).Text;
-        }
-        finally
-        {
-            if (ReferenceEquals(_searchCts, cts))
-            {
-                _searchCts = null;
-                IsSearchingYouTube = false;
-            }
-            cts.Dispose();
-        }
-    }
-
-    // ── Recent searches ─────────────────────────────────────────────────────
-
-    private readonly List<string> _allRecentSearches = new();
-
-    /// <summary>What the listener has typed since opening the list; null shows every search.</summary>
-    private string? _recentSearchFilter;
-
-    /// <summary>Set while the app itself writes the search box, so that does not open the list.</summary>
-    private bool _settingSearchTextQuietly;
-
-    /// <summary>The recent searches on show, newest first: all of them, or those matching what is typed.</summary>
-    public ObservableCollection<string> RecentSearches { get; } = new();
-
-    public bool HasRecentSearches => _allRecentSearches.Count > 0;
-
-    [ObservableProperty]
-    private bool _isRecentSearchesOpen;
-
-    /// <summary>Kept by the view: typing only filters the list while the box has the cursor.</summary>
-    public bool IsSearchBoxFocused { get; set; }
-
-    /// <summary>A click or focus on the search box: the whole history, whatever is in the box.</summary>
-    public void ShowRecentSearches()
-    {
-        _recentSearchFilter = null;
-        ApplyRecentSearchFilter();
-        IsRecentSearchesOpen = RecentSearches.Count > 0;
-    }
-
-    /// <summary>Typing narrows the list to searches containing the text, and closes it when none do.</summary>
-    partial void OnSearchYouTubeTextChanged(string value)
-    {
-        if (_settingSearchTextQuietly || !IsSearchBoxFocused) return;
-        _recentSearchFilter = value;
-        ApplyRecentSearchFilter();
-        IsRecentSearchesOpen = RecentSearches.Count > 0;
-    }
-
-    private void SetSearchTextQuietly(string text)
-    {
-        _settingSearchTextQuietly = true;
-        try { SearchYouTubeText = text; }
-        finally { _settingSearchTextQuietly = false; }
-    }
-
-    private void ApplyRecentSearchFilter()
-    {
-        string filter = _recentSearchFilter?.Trim() ?? string.Empty;
-        var shown = filter.Length == 0
-            ? _allRecentSearches
-            : _allRecentSearches.Where(q => q.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        if (shown.SequenceEqual(RecentSearches)) return;
-        RecentSearches.Clear();
-        foreach (string query in shown) RecentSearches.Add(query);
-    }
-
-    private void LoadRecentSearches()
-    {
-        _allRecentSearches.Clear();
-        if (_searches != null)
-            _allRecentSearches.AddRange(_searches.Get().Select(search => search.Query));
-
-        ApplyRecentSearchFilter();
-        OnPropertyChanged(nameof(HasRecentSearches));
-        if (RecentSearches.Count == 0) IsRecentSearchesOpen = false;
-    }
-
-    /// <summary>Shows a remembered search's songs as they were saved, without searching again.</summary>
-    [RelayCommand]
-    public void OpenRecentSearch(string? query)
-    {
-        IsRecentSearchesOpen = false;
-        var search = query == null ? null : _searches?.Find(query);
-        if (search == null) return;
-
-        SetSearchTextQuietly(search.Query);
-        if (!IsYouTubeMode) BrowseMode = MusicBrowseMode.YouTube;   // shows the latest search first
-        ShowSavedSearch(search);
-    }
-
-    [RelayCommand]
-    public void RemoveRecentSearch(string? query)
-    {
-        if (query == null || _searches == null) return;
-        _searches.Remove(query);
-        LoadRecentSearches();
-    }
-
-    /// <summary>
-    /// Brings back the songs from the last search when YouTube Music is shown, unless this
-    /// visit already has results on screen.
-    /// </summary>
-    private void ShowLastSearch()
-    {
-        var card = _youtubeLibraryItems.FirstOrDefault(i => i.Id == "youtube-search");
-        if (card is { Songs.Count: > 0 })
-        {
-            SelectLibraryItem(card);
-            return;
-        }
-
-        var last = _searches?.Get().FirstOrDefault();
-        if (last == null) return;
-
-        if (string.IsNullOrWhiteSpace(SearchYouTubeText)) SetSearchTextQuietly(last.Query);
-        ShowSavedSearch(last);
-    }
-
-    private void ShowSavedSearch(RecentSearch search)
-    {
-        var provider = _providers?.ById("youtube") as IMetadataProvider;
-        string name = provider?.Info.Name ?? "YouTube";
-
-        var card = _youtubeLibraryItems.FirstOrDefault(i => i.Id == "youtube-search");
-        if (card == null)
-        {
-            card = new LibraryItemViewModel
-            {
-                Id = "youtube-search",
-                Title = name,
-                IconGlyph = GlyphFor("youtube"),
-                GradientBrush = GradientFor("youtube")
-            };
-            _youtubeLibraryItems.Insert(0, card);
-            if (IsYouTubeMode) ShowBrowseMode(MusicBrowseMode.YouTube);
-        }
-
-        Fill(card, search.Results.Select(r => r.ToTrack()).ToList(), name);
-        card.Subtitle = Summary(card.Songs.Count, name);
-        card.Query = search.Query;
-        SelectLibraryItem(card);
-    }
-
-    private static void Fill(LibraryItemViewModel card, IReadOnlyList<Track> tracks, string fallbackAlbum)
-    {
-        card.Songs.Clear();
-        int number = 1;
-        foreach (var track in tracks)
-        {
-            card.Songs.Add(new SongItemViewModel
-            {
-                Number = number++,
-                Title = track.Title,
-                Artist = track.Artists.Count > 0 ? track.Artists[0] : string.Empty,
-                Album = track.Album ?? fallbackAlbum,
-                Duration = track.Duration,
-                Path = string.Empty,
-                Track = track
-            });
-        }
-    }
-
-    private async Task UpdateRemoteCardCoverAsync(
-        LibraryItemViewModel card,
-        Track? track,
-        CancellationToken ct)
-    {
-        if (_covers is null || track is null)
-        {
-            card.CoverImage = null;
-            return;
-        }
-
-        try
-        {
-            string? path = await _covers.GetCoverFileAsync(track, 256, ct);
-            if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(path)) return;
-            if (card.Songs.FirstOrDefault()?.Track?.Source?.Id != track.Source?.Id) return;
-
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 256;
-            image.UriSource = new Uri(path, UriKind.Absolute);
-            image.EndInit();
-            image.Freeze();
-            card.CoverImage = image;
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded: the card was recycled.
-        }
-        catch
-        {
-            // The gradient tile is the deliberate fallback when remote artwork is unavailable.
-        }
-    }
-
-    private static string Summary(int count, string sourceName) =>
-        count + " track" + (count == 1 ? "" : "s") + " \u2022 " + sourceName;
-
-    private static string GlyphFor(string providerId) => providerId switch
-    {
-        "youtube" => "\uE768",
-        _ => "\uE8D6"
-    };
-
-    private static Brush GradientFor(string providerId) => providerId switch
-    {
-        "youtube" => CreateGradient("#DC2626", "#7F1D1D"),
-        _ => CreateGradient("#6B7280", "#374151")
-    };
-
-    /// <summary>
-    /// Adds one or more folders to the library. They are saved in Music settings, come back on
-    /// every visit, and each gets a card that can be removed again.
-    /// </summary>
-    [RelayCommand]
-    public void AddFolderToLibrary()
-    {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Add music folders to the library",
-            Multiselect = true,
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
-        };
-        if (dialog.ShowDialog() != true) return;
-
-        LibraryItemViewModel? last = null;
-        foreach (string folder in dialog.FolderNames)
-        {
-            if (!Directory.Exists(folder)) continue;
-
-            // Already on show (or the Local Music folder itself): just select it
-            var existing = FolderCard(folder);
-            if (existing != null)
-            {
-                last = existing;
-                continue;
-            }
-
-            SaveLibraryFolders(folders => { if (!folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) folders.Add(folder); });
-            last = AddFolderCard(folder);
-        }
-
-        if (last == null) return;
-        BrowseMode = MusicBrowseMode.Local;
-        ShowBrowseMode(BrowseMode);
-        SelectLibraryItem(last);
-    }
-
-    /// <summary>Takes a folder out of the library. Its files are not touched.</summary>
-    [RelayCommand]
-    public void RemoveFolder(LibraryItemViewModel? card)
-    {
-        if (card is not { IsRemovable: true, Path: { } folder }) return;
-
-        SaveLibraryFolders(folders => folders.RemoveAll(f => SamePath(f, folder)));
-        _localLibraryItems.Remove(card);
-        bool wasSelected = ReferenceEquals(SelectedLibraryItem, card);
-        ShowBrowseMode(BrowseMode);
-        if (wasSelected && _localLibraryItems.FirstOrDefault(i => i.Id == LocalMusicId) is { } local && IsLocalMode)
-            SelectLibraryItem(local);
-    }
+    // ── Directory Scanning ──────────────────────────────────────────────────
 
     private void SaveLibraryFolders(Action<List<string>> change)
     {
@@ -904,239 +949,128 @@ public partial class MusicViewModel : ObservableObject
         _settingsService.SaveSettings(settings);
     }
 
-    private LibraryItemViewModel? FolderCard(string folder) =>
-        _localLibraryItems.FirstOrDefault(i => (i.IsRemovable && i.Path != null && SamePath(i.Path, folder))
-            || (i.Id == LocalMusicId && SamePath(folder, MyMusicFolder)));
-
-    private static bool SamePath(string a, string b) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
-
     private static string MyMusicFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
 
-    private const string LocalMusicId = "local-music";
+    private static bool SamePath(string a, string b) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+            StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A removable card for an added folder, listed after Local Music and filled in the background.</summary>
-    private LibraryItemViewModel AddFolderCard(string folder)
-    {
-        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-        var card = new LibraryItemViewModel
-        {
-            Title = string.IsNullOrEmpty(name) ? folder : name,
-            Path = folder,
-            IsRemovable = true,
-            Subtitle = Directory.Exists(folder) ? "Scanning…" : "Folder not found",
-            IconGlyph = "\uE8B7",
-            GradientBrush = CreateGradient("#0284C7", "#0369A1")
-        };
-
-        int localIndex = _localLibraryItems.ToList().FindIndex(i => i.Id == LocalMusicId);
-        _localLibraryItems.Insert(localIndex + 1 + _localLibraryItems.Count(i => i.IsRemovable), card);
-        if (IsLocalMode) ShowBrowseMode(BrowseMode);
-
-        if (Directory.Exists(folder)) _ = FillFolderCardAsync(card, folder);
-        return card;
-    }
-
-    /// <summary>Reads the folder's tags on a worker thread, then fills the card (and the Songs tab if it is showing it).</summary>
-    private async Task FillFolderCardAsync(LibraryItemViewModel card, string folder)
-    {
-        var (songs, truncated) = await Task.Run(() => LoadSongsFromDirectory(folder));
-
-        card.Songs.Clear();
-        foreach (var song in songs) card.Songs.Add(song);
-        card.Subtitle = songs.Count == 0
-            ? "No music files found"
-            : $"{songs.Count}{(truncated ? "+" : "")} track{(songs.Count == 1 ? "" : "s")}";
-
-        if (ReferenceEquals(SelectedLibraryItem, card))
-        {
-            SelectedSongs.Clear();
-            foreach (var song in songs) SelectedSongs.Add(song);
-            OnPropertyChanged(nameof(RightPanelSubtitle));
-        }
-    }
-
-    [RelayCommand]
-    public void RefreshLibrary()
-    {
-        InitializeLibrary();
-    }
-
-    /// <summary>Files dropped on the page replace the queue; files dropped on the queue are appended.</summary>
-    public Task HandleDropAsync(IReadOnlyList<string> paths, bool onQueue) =>
-        onQueue ? NowPlaying.AddPathsAsync(paths) : NowPlaying.OpenPathsAsync(paths);
-
-    // ── Library Initialization & Scanning ──────────────────────────────────
-
-    private void InitializeLibrary()
-    {
-        _localLibraryItems.Clear();
-
-        string musicFolder = MyMusicFolder;
-        var localItem = new LibraryItemViewModel
-        {
-            Id = LocalMusicId,
-            Title = "Local Music",
-            Path = musicFolder,
-            Subtitle = "Scanning…",
-            IconGlyph = "\uE8D6",
-            GradientBrush = CreateGradient("#3B82F6", "#1D4ED8"),
-            IsSelected = true
-        };
-        _localLibraryItems.Add(localItem);
-
-        // Folders the listener added, in the order they were added. The Local Music folder is
-        // already its own card, so it is not listed twice.
-        foreach (string folder in (_settingsService?.GetSettings().Music.LibraryFolders ?? new List<string>())
-                     .Where(f => !string.IsNullOrWhiteSpace(f) && !SamePath(f, musicFolder))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            AddFolderCard(folder);
-        }
-
-        // Only real user-created playlists are shown. Empty synthetic collections are not
-        // generated; the Create Playlist command is the sole way to add a new empty playlist.
-        ScanPlaylistsInDirectory(SelectedPlaylistPath);
-        if (!string.Equals(SelectedPlaylistPath, musicFolder, StringComparison.OrdinalIgnoreCase))
-            ScanPlaylistsInDirectory(musicFolder);
-
-        // Default selection to Local Music or first item
-        BrowseMode = MusicBrowseMode.Local;
-        ShowBrowseMode(BrowseMode);
-        var defaultItem = LibraryItems.FirstOrDefault(i => i.IsSelected) ?? LibraryItems.FirstOrDefault();
-        if (defaultItem != null) SelectLibraryItem(defaultItem);
-
-        _ = FillFolderCardAsync(localItem, musicFolder);
-    }
-
-    private void ScanPlaylistsInDirectory(string dir)
-    {
-        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return;
-        try
-        {
-            var playlistFiles = Directory.EnumerateFiles(dir, "*.m3u", SearchOption.TopDirectoryOnly)
-                .Concat(Directory.EnumerateFiles(dir, "*.m3u8", SearchOption.TopDirectoryOnly))
-                .ToList();
-
-            foreach (var pl in playlistFiles)
-            {
-                string plName = Path.GetFileNameWithoutExtension(pl);
-                if (_localLibraryItems.Any(i => string.Equals(i.Title, plName, StringComparison.OrdinalIgnoreCase)))
-                    continue;
-
-                var item = new LibraryItemViewModel
-                {
-                    Title = plName,
-                    Path = pl,
-                    IconGlyph = "\uE8FD",
-                    GradientBrush = CreateGradient("#0EA5E9", "#0369A1")
-                };
-
-                try
-                {
-                    var lines = File.ReadAllLines(pl);
-                    int num = 1;
-                    foreach (var line in lines)
-                    {
-                        var trimmed = line.Trim();
-                        if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#')) continue;
-
-                        string trackPath = Path.IsPathRooted(trimmed) ? trimmed : Path.Combine(dir, trimmed);
-                        if (File.Exists(trackPath))
-                        {
-                            item.Songs.Add(new SongItemViewModel
-                            {
-                                Number = num++,
-                                Title = Path.GetFileNameWithoutExtension(trackPath),
-                                Artist = "Playlist Track",
-                                Path = trackPath,
-                                Duration = TimeSpan.FromMinutes(3)
-                            });
-                        }
-                    }
-                }
-                catch (Exception caught) when (AxePower.Core.Services.ExpectedFailures.FileSystem(caught)) { /* An unreadable playlist file is skipped. */ }
-
-                item.Subtitle = $"{item.Songs.Count} track{(item.Songs.Count == 1 ? "" : "s")} • Local Playlist";
-                _localLibraryItems.Insert(0, item);
-            }
-        }
-        catch (Exception caught) when (AxePower.Core.Services.ExpectedFailures.FileSystem(caught)) { /* An unreadable playlist folder is skipped. */ }
-    }
-
-    /// <summary>Most songs one card lists until the library database (M6) takes over.</summary>
-    private const int MaxSongsPerFolder = 2000;
-
-    /// <summary>
-    /// Songs under a folder and all its subfolders. Runs on a worker thread. Subfolders that
-    /// cannot be opened are skipped rather than ending the scan, which used to leave a whole
-    /// folder looking empty when one protected subfolder sat inside it.
-    /// </summary>
-    private static (List<SongItemViewModel> Songs, bool Truncated) LoadSongsFromDirectory(string directory)
+    private static (List<SongItemViewModel> Songs, bool Truncated) ScanDirectories(
+        IReadOnlyList<string> directories,
+        CancellationToken ct)
     {
         var songs = new List<SongItemViewModel>();
-        if (!Directory.Exists(directory)) return (songs, false);
-
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var tagReader = new TagLibTagReader();
         bool truncated = false;
-        try
-        {
-            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-            var files = Directory.EnumerateFiles(directory, "*", options)
-                .Where(f => DecoderFactory.SupportedExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                .Take(MaxSongsPerFolder + 1)
-                .ToList();
-            if (files.Count > MaxSongsPerFolder)
-            {
-                truncated = true;
-                files.RemoveAt(files.Count - 1);
-            }
 
-            int number = 1;
-            foreach (var file in files)
+        foreach (string dir in directories)
+        {
+            if (ct.IsCancellationRequested || !Directory.Exists(dir)) continue;
+
+            try
             {
-                try
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+                foreach (string file in Directory.EnumerateFiles(dir, "*", options)
+                             .Where(f => DecoderFactory.SupportedExtensions.Contains(Path.GetExtension(f).ToLowerInvariant())))
                 {
-                    var tags = tagReader.Read(file);
-                    songs.Add(new SongItemViewModel
+                    if (ct.IsCancellationRequested) break;
+
+                    string full;
+                    try { full = Path.GetFullPath(file); }
+                    catch { full = file; }
+
+                    if (!seenPaths.Add(full)) continue;
+                    if (songs.Count >= MaxLocalSongsTotal)
                     {
-                        Number = number++,
-                        Title = string.IsNullOrWhiteSpace(tags.Title) ? Path.GetFileNameWithoutExtension(file) : tags.Title,
-                        Artist = string.IsNullOrWhiteSpace(tags.Artists) ? "Unknown Artist" : tags.Artists,
-                        Album = tags.Album ?? string.Empty,
-                        Duration = tags.Duration,
-                        Path = file
-                    });
+                        truncated = true;
+                        return (songs, truncated);
+                    }
+
+                    songs.Add(BuildSongItem(tagReader, full, songs.Count + 1));
                 }
-                catch
-                {
-                    songs.Add(new SongItemViewModel
-                    {
-                        Number = number++,
-                        Title = Path.GetFileNameWithoutExtension(file),
-                        Artist = "Local Music",
-                        Duration = TimeSpan.FromMinutes(3),
-                        Path = file
-                    });
-                }
+            }
+            catch (Exception caught) when (AxePower.Core.Services.ExpectedFailures.FileSystem(caught))
+            {
+                // Skip unreadable folders without losing the rest of the library.
             }
         }
-        catch (Exception caught) when (AxePower.Core.Services.ExpectedFailures.FileSystem(caught)) { /* An unreadable music folder is skipped. */ }
 
         return (songs, truncated);
     }
 
-    private static LinearGradientBrush CreateGradient(string hexStart, string hexEnd)
+    private static SongItemViewModel BuildSongItem(TagLibTagReader tagReader, string file, int number)
     {
-        var brush = new LinearGradientBrush
+        try
         {
-            StartPoint = new System.Windows.Point(0, 0),
-            EndPoint = new System.Windows.Point(1, 1)
-        };
-        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(hexStart), 0));
-        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(hexEnd), 1));
-        brush.Freeze();
-        return brush;
+            var tags = tagReader.Read(file);
+            string title = string.IsNullOrWhiteSpace(tags.Title) ? Path.GetFileNameWithoutExtension(file) : tags.Title;
+            string artist = string.IsNullOrWhiteSpace(tags.Artists) ? "Unknown Artist" : tags.Artists;
+            string album = tags.Album ?? string.Empty;
+            var genres = string.IsNullOrWhiteSpace(tags.Genres)
+                ? Array.Empty<string>()
+                : tags.Genres.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            var track = new Track(
+                Id: 0,
+                Path: file,
+                Title: title,
+                Artists: new[] { artist },
+                Album: album,
+                AlbumArtist: tags.AlbumArtist,
+                TrackNumber: tags.TrackNumber,
+                DiscNumber: tags.DiscNumber,
+                Year: tags.Year,
+                Genres: genres,
+                Duration: tags.Duration,
+                Format: tags.Format,
+                ReplayGain: tags.ReplayGain,
+                CoverKey: null,
+                Liked: false);
+
+            return new SongItemViewModel
+            {
+                Number = number,
+                Title = title,
+                Artist = artist,
+                Album = album,
+                Duration = tags.Duration,
+                Path = file,
+                Track = track
+            };
+        }
+        catch
+        {
+            string ext = Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+            string title = Path.GetFileNameWithoutExtension(file);
+            var fallback = new Track(
+                Id: 0,
+                Path: file,
+                Title: title,
+                Artists: new[] { "Unknown Artist" },
+                Album: string.Empty,
+                AlbumArtist: null,
+                TrackNumber: number,
+                DiscNumber: null,
+                Year: null,
+                Genres: Array.Empty<string>(),
+                Duration: TimeSpan.FromMinutes(3),
+                Format: new AudioFormatInfo(ext, 0, 0, 2, 0, false),
+                ReplayGain: null,
+                CoverKey: null,
+                Liked: false);
+
+            return new SongItemViewModel
+            {
+                Number = number,
+                Title = title,
+                Artist = "Unknown Artist",
+                Duration = TimeSpan.FromMinutes(3),
+                Path = file,
+                Track = fallback
+            };
+        }
     }
 }

@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-blue)
 ![Framework](https://img.shields.io/badge/Framework-WPF%20%7C%20.NET%2010-512BD4)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Source version](https://img.shields.io/badge/Source%20version-2.1.6-blueviolet)
+![Source version](https://img.shields.io/badge/Source%20version-2.1.8-blueviolet)
 
 [Official Website](https://axepower.vercel.app/) • [Discord Community](https://discord.gg/WfD4wZFJ8d) • [Releases](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases) • [Help Center](https://axepower.vercel.app/help.html) • [Issues & Support](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/issues)
 
@@ -37,6 +37,19 @@ Have you ever noticed your laptop running slowly when unplugged, or your battery
 
 ---
 
+## What's new in v2.1.8
+
+- **Brand, Icons & Website Refresh:** Rolled out the new borderless cyan battery-axe emblem across the app, tray, Windows setup icon, and all 13 `AppWebsite/` pages (`favicon-96x96.png`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest`), plus tightened sidebar `"AxePower by mrabhimanyu"` spacing and fixed the `mrabhimanyu` link click target inside `WindowChrome`.
+- **Corner Performance HUD:** Added taskbar-safe WorkArea placement across **Top Left**, **Top Right**, **Bottom Left**, and **Bottom Right** via a corner dropdown (`Ctrl+Shift+O`) with non-focus-stealing topmost overlay ordering.
+- **Music Hub & Uncropped Artwork:** Redesigned Local Music with **Up Next**, **Local Songs** (sort by Name, Artist, File Type), and **Last Played** tabs; enforced single-track playback when **Auto-play** is off; upgraded Hero and Ambient displays to uncropped original-resolution artwork.
+- **Sony DualSense & Controller Navigation:** Added USB & Bluetooth DualSense / DualShock 4 Gopher mouse emulation (`Share+Options` pause toggle), fixed Bluetooth `0x31` adaptive trigger and haptic packets, fixed `short.MinValue` axis overflow, and automatically hide DualSense controls unless a DualSense controller is connected.
+- **Diagnostics & Reliability:** Added Settings → Diagnostics GitHub issue reporting (`IssueReportService`), sidebar quick-update status pill, Lenovo Conservation/Rapid Charge ACPI state reads, and deterministic Game Mode active stat updates.
+
+## What's new in v2.1.7
+
+- **Friends (Connection):** Added a theme- and skin-aware Discord-style **Friends** workspace above Phone Control with Squads, invite links, text & voice channels, Direct Messages, and live multi-monitor screen sharing up to 4K 120fps.
+- **OEM Thermal Mode Sync & Tray Polish:** Synchronized Eco, Smart, Beast, and Game Mode with Lenovo Vantage, ASUS, Dell/Alienware, and Windows Power Mode overlays, plus optional Custom Game Mode thermal toggle and direct tray navigation.
+
 ## What's new in v2.1.6
 
 - **Uninstaller Pro UI overhaul:** A BCUninstaller-inspired dark-themed layout with a collapsible search/filter sidebar, alphabetical grouping, **Uninstall quietly**, Authenticode **Certificate** verification, **Startup** entry linking, and dense metadata columns.
@@ -45,7 +58,7 @@ Have you ever noticed your laptop running slowly when unplugged, or your battery
 - **Echo Music & LAN Drop safety:** Added Echo Music Desktop launcher with SMTC media controls, a 15-minute LAN Drop safety auto-close that waits for active transfers to finish, a redesigned Power Timer, accurate Windows HDR status detection, and Android/Apple icons on Phone Control.
 - **Runtime & Installer:** Targets .NET 10 LTS for Windows x64 (`AxePower-v2.1.6-Setup.exe`). Setup checks for Microsoft .NET Desktop Runtime 10.0.15 or a newer 10.0.x x64 patch and validates the Microsoft installer before continuing. [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-The local setup filename for this branch is `AxePower-v2.1.6-Setup.exe`. Published releases are listed on the [downloads repository](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases).
+The local setup filename for this branch is `AxePower-v2.1.8-Setup.exe`. Published releases are listed on the [downloads repository](https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases).
 
 ### Gaming tools
 

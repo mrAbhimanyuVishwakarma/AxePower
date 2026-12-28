@@ -15,6 +15,7 @@ public class PowerPlanService
     private readonly SettingsService _settingsService;
     private readonly IPowerSchemeApi _schemes;
     private readonly Func<bool> _isOnBattery;
+    private readonly IOemThermalModeController? _thermalModeController;
 
     // Creating, cleaning up and deleting plans run one caller at a time: startup, Auto Switch and
     // app rules can all apply a mode at once, and two of them creating the same plan would
@@ -37,23 +38,24 @@ public class PowerPlanService
     /// </summary>
     public event EventHandler<PowerMode>? ModeApplied;
 
-    public PowerPlanService(LogService logService, DisplayService displayService, SettingsService settingsService, BatteryService batteryService)
+    public PowerPlanService(LogService logService, DisplayService displayService, SettingsService settingsService, BatteryService batteryService, IOemThermalModeController? thermalModeController = null)
         : this(logService, displayService, settingsService, new WindowsPowerSchemeApi(), () =>
         {
             var status = batteryService.GetCurrentStatus();
             return status.HasBattery && !status.IsPluggedIn;
-        })
+        }, thermalModeController)
     {
     }
 
     /// <summary>Test seam: lets the apply-and-verify logic run without touching real power plans.</summary>
-    internal PowerPlanService(LogService logService, IRefreshRateController displayService, SettingsService settingsService, IPowerSchemeApi schemes, Func<bool>? isOnBattery = null)
+    internal PowerPlanService(LogService logService, IRefreshRateController displayService, SettingsService settingsService, IPowerSchemeApi schemes, Func<bool>? isOnBattery = null, IOemThermalModeController? thermalModeController = null)
     {
         _logService = logService;
         _displayService = displayService;
         _settingsService = settingsService;
         _schemes = schemes;
         _isOnBattery = isOnBattery ?? (() => false);
+        _thermalModeController = thermalModeController;
     }
 
     public Task<PowerMode> GetActivePowerModeAsync()
@@ -258,8 +260,23 @@ public class PowerPlanService
             _logService.LogError("Power plan cleanup failed.", ex);
         }
         ApplyRefreshRate(mode);
+        await ApplyOemThermalModeAsync(mode);
         RaiseModeApplied(mode);
         return true;
+    }
+
+    private async Task ApplyOemThermalModeAsync(PowerMode mode)
+    {
+        if (_thermalModeController == null) return;
+        try
+        {
+            bool useCustom = _settingsService.GetSettings().GameModeUseCustomThermalMode;
+            await _thermalModeController.ApplyThermalModeAsync(mode, useCustom);
+        }
+        catch (Exception ex)
+        {
+            _logService.LogInfo($"OEM thermal mode sync failed for {mode}: {ex.Message}");
+        }
     }
 
     /// <summary>

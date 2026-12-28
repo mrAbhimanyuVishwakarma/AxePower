@@ -60,6 +60,9 @@
     <DataTemplate DataType="{x:Type viewmodels:PhoneHubViewModel}">
         <views:PhoneHubView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type viewmodels:FriendsViewModel}">
+        <views:FriendsView />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type viewmodels:LanDropViewModel}">
         <views:LanDropView />
     </DataTemplate>

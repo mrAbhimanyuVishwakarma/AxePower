@@ -4,7 +4,6 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:music="clr-namespace:AxePower.App.ViewModels.Music"
-             xmlns:musicViews="clr-namespace:AxePower.App.Views.Music"
              xmlns:helpers="clr-namespace:AxePower.App.Helpers"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance music:MusicViewModel, IsDesignTimeCreatable=False}"
@@ -18,519 +17,312 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ─── Header ─── -->
-        <Grid Grid.Row="0" Margin="40,24,40,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- ─── Top Bar: Now playing + Mode Switch + Right-Aligned Search & Tools ─── -->
+        <Border Grid.Row="0" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="32,14,32,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                    <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBlock Text="Music" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-                <TextBlock Text="Play your music files with gapless playback, media keys and taskbar controls. Drop files anywhere on this page."
-                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" TextWrapping="Wrap" />
-            </StackPanel>
+                <!-- Left: Now playing heading + mode switch pills -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="19"
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="Now playing" FontSize="19" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" Margin="0,0,18,0" />
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                <!-- External Echo Music Desktop launcher + Local Music library -->
-                <Button Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="12,7" FontSize="12.5" FontWeight="Medium"
-                        Command="{Binding OpenEchoMusicCommand}"
-                        ToolTip="Open Echo Music Desktop and control it from AxePower" AutomationProperties.Name="Echo Music">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Echo Music" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
-                <RadioButton Style="{StaticResource MusicModeButtonStyle}" GroupName="MusicSourceMode" Margin="0,0,8,0"
-                             IsChecked="{Binding IsLocalMode, Mode=TwoWay}"
-                             ToolTip="Your music files and playlists" AutomationProperties.Name="Local Music">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Local Music" VerticalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-
-                <!-- Ambient Mode: full screen album art and lyrics -->
-                <Button Style="{StaticResource MusicPathIconButtonStyle}" Width="38" Height="38" Tag="{StaticResource AmbientModeIconGeometry}"
-                        Command="{Binding Ambient.ToggleCommand}" IsEnabled="{Binding NowPlaying.HasCurrent}" Margin="0,0,8,0"
-                        ToolTip="Ambient Mode (F11): full screen album art and lyrics" ToolTipService.ShowOnDisabled="True"
-                        AutomationProperties.Name="Open Ambient Mode" />
-
-                <!-- Mobile Connect QR Button -->
-                <Button Style="{StaticResource MusicIconButtonStyle}" Width="38" Height="38" Content="&#xED14;"
-                        Command="{Binding ToggleMobileConnectCommand}" Margin="0,0,8,0"
-                        ToolTip="Connect Mobile Remote (QR Code)" AutomationProperties.Name="Connect Mobile Remote" />
-
-                <!-- Music Settings Button ("*" Gear Icon) -->
-                <Button Style="{StaticResource MusicIconButtonStyle}" Width="38" Height="38" Content="&#xE713;"
-                        Command="{Binding ToggleMusicSettingsCommand}" Margin="0,0,8,0"
-                        ToolTip="Music Settings (Configure Library &amp; Playlist storage path)" AutomationProperties.Name="Music Settings" />
-
-                <!-- Queue / Playlist Toggle Button ("=" Icon) -->
-                <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Width="38" Height="38" Content="&#xE8FD;"
-                              IsChecked="{Binding IsQueueOpen, Mode=TwoWay}"
-                              ToolTip="{Binding QueueToggleLabel}" AutomationProperties.Name="{Binding QueueToggleLabel}" />
-            </StackPanel>
-        </Grid>
-
-        <!-- ─── Body ─── -->
-        <Grid Grid.Row="1" Margin="40,0,40,24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="420" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <Grid Grid.Column="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- ─── Pinned Player & Search (Never scrolls out of view) ─── -->
-                <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                    <!-- Now Playing: compact glass card controlling local files and YouTube Music -->
-                    <Border x:Name="NowPlayingCard" Style="{StaticResource MusicGlassCardStyle}" Padding="16"
-                            DataContext="{Binding NowPlaying}" AutomationProperties.Name="Now playing">
-                        <Grid>
-                            <Border CornerRadius="16" Margin="-16" IsHitTestVisible="False">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#14FFFFFF" Offset="0" />
-                                        <GradientStop Color="#00FFFFFF" Offset="0.5" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Artwork -->
-                                <Border Grid.Column="0" Style="{StaticResource MusicArtFrameStyle}" Width="112" Height="112" CornerRadius="12" Margin="0,0,20,0"
-                                        VerticalAlignment="Center">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.35" Color="#000000" />
-                                    </Border.Effect>
-                                    <Grid>
-                                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="36" Foreground="#E6FFFFFF"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                   Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}" />
-                                        <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
-                                               AutomationProperties.Name="Album cover" />
-                                    </Grid>
-                                </Border>
-
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
-                                    <TextBlock Text="{Binding ArtistAndAlbum}" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,8"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding ArtistAndAlbum}" />
-
-                                    <!-- Seek, with the times either side -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding PositionText}" FontSize="11" MinWidth="34" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                                        <Slider Grid.Column="1" Style="{StaticResource MusicSliderStyle}" Margin="6,0" VerticalAlignment="Center"
-                                                Minimum="0" Maximum="{Binding SeekMaximum}" Value="{Binding PositionSeconds, Mode=TwoWay}"
-                                                SmallChange="5" LargeChange="5" IsEnabled="{Binding HasCurrent}"
-                                                helpers:MusicSeekBehavior.IsEnabled="True"
-                                                AutomationProperties.Name="Seek" AutomationProperties.HelpText="Arrow keys move 5 seconds" />
-                                        <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11" MinWidth="34" TextAlignment="Right" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                                    </Grid>
-
-                                    <!-- Transport on the left, volume on the right -->
-                                    <Grid Margin="0,6,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Content="&#xE8B1;"
-                                                          IsChecked="{Binding IsShuffle, Mode=TwoWay}"
-                                                          ToolTip="{Binding ShuffleLabel}" AutomationProperties.Name="{Binding ShuffleLabel}" />
-                                            <Button Style="{StaticResource MusicIconButtonStyle}" Width="36" Height="36" FontSize="15" Margin="8,0,0,0"
-                                                    Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}"
-                                                    ToolTip="Previous (Ctrl+Left)" AutomationProperties.Name="Previous" />
-                                            <Button Style="{StaticResource MusicPlayButtonStyle}" Width="44" Height="44" FontSize="16" Margin="8,0"
-                                                    Background="{DynamicResource PrimaryTextBrush}" Foreground="{DynamicResource MusicPlayGlyphBrush}"
-                                                    Content="{Binding PlayPauseGlyph}" Command="{Binding PlayPauseCommand}" IsEnabled="{Binding HasCurrent}"
-                                                    ToolTip="{Binding PlayPauseLabel}" AutomationProperties.Name="{Binding PlayPauseLabel}" />
-                                            <Button Style="{StaticResource MusicIconButtonStyle}" Width="36" Height="36" FontSize="15" Margin="0,0,8,0"
-                                                    Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}"
-                                                    ToolTip="Next (Ctrl+Right)" AutomationProperties.Name="Next" />
-                                            <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Content="{Binding RepeatGlyph}"
-                                                          IsChecked="{Binding IsRepeatOn, Mode=TwoWay}"
-                                                          ToolTip="{Binding RepeatLabel}" AutomationProperties.Name="{Binding RepeatLabel}" />
-                                            <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Content="&#xEC4F;" Margin="4,0,0,0"
-                                                          IsChecked="{Binding IsDiscoveryOn, Mode=TwoWay}"
-                                                          Visibility="{Binding IsDiscoveryAvailable, Converter={StaticResource BoolToVis}}"
-                                                          ToolTip="{Binding DiscoveryLabel}" AutomationProperties.Name="{Binding DiscoveryLabel}" />
-                                        </StackPanel>
-
-                                        <Grid Grid.Column="1" MaxWidth="220" Margin="12,0,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Button Grid.Column="0" Style="{StaticResource MusicIconButtonStyle}" Content="{Binding VolumeGlyph}"
-                                                    Command="{Binding ToggleMuteCommand}" ToolTip="{Binding VolumeLabel}" AutomationProperties.Name="Mute" />
-                                            <Slider Grid.Column="1" Style="{StaticResource MusicSliderStyle}" Margin="4,0,0,0" VerticalAlignment="Center"
-                                                    Minimum="0" Maximum="{Binding VolumeMaximum}" Value="{Binding VolumePercent, Mode=TwoWay}"
-                                                    SmallChange="5" LargeChange="10" ToolTip="{Binding VolumeLabel}"
-                                                    AutomationProperties.Name="Volume" AutomationProperties.HelpText="Ctrl+Up and Ctrl+Down change the volume" />
-                                        </Grid>
-                                    </Grid>
-                                </StackPanel>
-                            </Grid>
-                        </Grid>
-                    </Border>
-
-                    <!-- Error banner -->
-                    <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="10" BorderThickness="1"
-                            BorderBrush="{DynamicResource WarningBrush}" Background="{DynamicResource CardBackgroundBrush}"
-                            Visibility="{Binding NowPlaying.ErrorMessage, Converter={StaticResource NotNullToVis}}">
+                    <RadioButton Style="{StaticResource MusicModeButtonStyle}" GroupName="MusicSourceMode" Margin="0,0,6,0"
+                                 IsChecked="{Binding IsEchoModeActive, Mode=OneWay}"
+                                 Command="{Binding OpenEchoMusicCommand}"
+                                 ToolTip="Open Echo Music Desktop and control it from AxePower" AutomationProperties.Name="Echo Music">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <TextBlock Text="{Binding NowPlaying.ErrorMessage}" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Echo Music" VerticalAlignment="Center" />
                         </StackPanel>
-                    </Border>
+                    </RadioButton>
 
-                    <!-- ─── YouTube Music In-App Search Bar ─── -->
-                    <Border x:Name="YouTubeSearchBar" Background="{DynamicResource ElevatedCardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1" CornerRadius="12" Padding="14,8" Margin="0,14,0,0"
-                            Visibility="{Binding IsYouTubeMode, Converter={StaticResource BoolToVis}}">
+                    <RadioButton Style="{StaticResource MusicModeButtonStyle}" GroupName="MusicSourceMode"
+                                 IsChecked="{Binding IsLocalSourceSelected, Mode=OneWay}"
+                                 Command="{Binding SelectLocalMusicCommand}"
+                                 ToolTip="Play local music files stored on this PC" AutomationProperties.Name="Local Music">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Local Music" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- Right: Echo-style rounded search box + utility buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                            CornerRadius="19" Height="38" Width="260" Padding="12,0" Margin="0,0,10,0"
+                            Visibility="{Binding ShowQueuePanel, Converter={StaticResource BoolToVis}}">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,14,0">
-                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#EF4444" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock Text="YouTube Music" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                            </StackPanel>
-
-                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBox x:Name="YouTubeSearchBox" Text="{Binding SearchYouTubeText, UpdateSourceTrigger=PropertyChanged}"
-                                         Background="Transparent" BorderThickness="0" FontSize="13"
-                                         Foreground="{DynamicResource PrimaryTextBrush}" CaretBrush="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
-                                         Padding="4,2"
-                                         GotKeyboardFocus="YouTubeSearchBox_GotKeyboardFocus"
-                                         LostKeyboardFocus="YouTubeSearchBox_LostKeyboardFocus"
-                                         PreviewMouseLeftButtonDown="YouTubeSearchBox_PreviewMouseLeftButtonDown"
-                                         PreviewKeyDown="YouTubeSearchBox_PreviewKeyDown"
-                                         AutomationProperties.Name="Search YouTube Music"
-                                         AutomationProperties.HelpText="Down arrow opens your recent searches"
-                                         ToolTip="Search songs, artists or playlists on YouTube Music (plays in-app without browser)">
-                                    <TextBox.InputBindings>
-                                        <KeyBinding Key="Enter" Command="{Binding SearchYouTubeCommand}"/>
-                                    </TextBox.InputBindings>
-                                </TextBox>
-                                <TextBlock Text="Search tracks, artists or albums on YouTube Music..." FontSize="12.5"
-                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="4,0,0,0"
-                                           IsHitTestVisible="False">
+                            <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                <TextBox x:Name="SearchSongsBox"
+                                         Text="{Binding SearchLocalText, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent" BorderThickness="0" FontSize="12.5"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                                         VerticalAlignment="Center" Padding="0"
+                                         PreviewKeyDown="SearchSongsBox_PreviewKeyDown"
+                                         AutomationProperties.Name="Search local songs" />
+                                <TextBlock Text="Search songs, artists, albums" FontSize="12.5"
+                                           Foreground="{DynamicResource MutedTextBrush}"
+                                           VerticalAlignment="Center" IsHitTestVisible="False">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SearchYouTubeText}" Value="">
-                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                <DataTrigger Binding="{Binding SearchLocalText}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding SearchYouTubeText}" Value="{x:Null}">
-                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                <DataTrigger Binding="{Binding SearchLocalText}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-
-                            <Button Grid.Column="2" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SearchYouTubeCommand}"
-                                    Padding="16,6" Height="32" ToolTip="Search and load results into Library and Queue">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Search YT Music" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource MusicIconButtonStyle}" Width="24" Height="24" FontSize="10"
+                                    Content="&#xE711;" Command="{Binding ClearLocalSearchCommand}"
+                                    Visibility="{Binding HasLocalSearchText, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Clear search" AutomationProperties.Name="Clear search" />
                         </Grid>
                     </Border>
 
-                    <!-- Recent searches: drops down from the search box, each opens its saved songs -->
-                    <Popup x:Name="RecentSearchesPopup" PlacementTarget="{Binding ElementName=YouTubeSearchBar}" Placement="Bottom"
-                           VerticalOffset="6" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade"
-                           Width="{Binding ActualWidth, ElementName=YouTubeSearchBar}"
-                           IsOpen="{Binding IsRecentSearchesOpen, Mode=TwoWay}"
-                           PreviewKeyDown="RecentSearchesPopup_PreviewKeyDown">
-                        <!-- Solid on every skin: on glass skins the translucent card colour let the page show through -->
-                        <Border Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="12" Padding="6" Margin="0,0,0,12">
+                    <Button Style="{StaticResource MusicPathIconButtonStyle}" Width="36" Height="36" Tag="{StaticResource AmbientModeIconGeometry}"
+                            Command="{Binding Ambient.ToggleCommand}" IsEnabled="{Binding NowPlaying.HasCurrent}" Margin="0,0,6,0"
+                            ToolTip="Ambient Mode (F11): full screen album art and lyrics" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="Open Ambient Mode" />
+
+                    <Button Style="{StaticResource MusicIconButtonStyle}" Width="36" Height="36" Content="&#xED14;"
+                            Command="{Binding ToggleMobileConnectCommand}" Margin="0,0,6,0"
+                            ToolTip="Connect Mobile Remote (QR Code)" AutomationProperties.Name="Connect Mobile Remote" />
+
+                    <Button Style="{StaticResource MusicIconButtonStyle}" Width="36" Height="36" Content="&#xE713;"
+                            Command="{Binding ToggleMusicSettingsCommand}" Margin="0,0,6,0"
+                            ToolTip="Music Settings" AutomationProperties.Name="Music Settings" />
+
+                    <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Width="36" Height="36" Content="&#xE8FD;"
+                                  IsChecked="{Binding IsQueueOpen, Mode=TwoWay}"
+                                  ToolTip="{Binding QueueToggleLabel}" AutomationProperties.Name="{Binding QueueToggleLabel}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ─── Main Two-Column Echo Layout ─── -->
+        <Grid Grid.Row="1" Margin="32,16,32,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="400" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ═══ LEFT COLUMN: Full-Height Centered Echo Now Playing Hero (NO playlists/library below) ═══ -->
+            <Grid Grid.Column="0">
+                <Border x:Name="NowPlayingCard" Background="Transparent"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        DataContext="{Binding NowPlaying}" AutomationProperties.Name="Now playing">
+                    <StackPanel HorizontalAlignment="Center">
+                        <!-- Adaptive Artwork Frame (1:1 square, 16:9 widescreen, portrait without cropping) + Ambient Overlay Icon -->
+                        <Border x:Name="HeroCoverBorder" Style="{StaticResource MusicArtFrameStyle}"
+                                Width="{Binding HeroCoverWidth}" Height="{Binding HeroCoverHeight}"
+                                CornerRadius="16" Margin="0,0,0,14" HorizontalAlignment="Center"
+                                UseLayoutRounding="True" SnapsToDevicePixels="True">
                             <Border.Effect>
-                                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.4" Color="#000000" />
+                                <DropShadowEffect BlurRadius="26" ShadowDepth="8" Direction="270" Opacity="0.48" Color="#000000" />
                             </Border.Effect>
-                            <StackPanel>
-                                <TextBlock Text="Recent searches" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" Margin="10,4,10,6" />
-                                <ItemsControl x:Name="RecentSearchesList" ItemsSource="{Binding RecentSearches}" Focusable="False"
-                                              KeyboardNavigation.DirectionalNavigation="Cycle">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="0" Cursor="Hand" HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
-                                                        Command="{Binding DataContext.OpenRecentSearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding}"
-                                                        ToolTip="Show the songs from this search">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="row" CornerRadius="8" Padding="10,8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                                                                <ContentPresenter />
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-                                                                </Trigger>
-                                                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                                                    <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-                                                                    <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"
-                                                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                        <TextBlock Text="{Binding}" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button Grid.Column="1" Style="{StaticResource MusicIconButtonStyle}" Content="&#xE711;" FontSize="10"
-                                                        Width="28" Height="28" Margin="4,0,2,0" VerticalAlignment="Center"
-                                                        Command="{Binding DataContext.RemoveRecentSearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"
-                                                        ToolTip="Forget this search" AutomationProperties.Name="Forget this search" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                            <Grid>
+                                <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="56" Foreground="#E6FFFFFF"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}" />
+                                <Image x:Name="HeroCoverImage" Source="{Binding Cover}" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       UseLayoutRounding="True" SnapsToDevicePixels="True"
+                                       AutomationProperties.Name="Album cover">
+                                    <Image.Clip>
+                                        <RectangleGeometry Rect="{Binding HeroCoverClipRect}" RadiusX="16" RadiusY="16" />
+                                    </Image.Clip>
+                                </Image>
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
+                                        Width="30" Height="30" Cursor="Hand"
+                                        Command="{Binding DataContext.Ambient.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        IsEnabled="{Binding HasCurrent}"
+                                        ToolTip="Ambient Mode (F11)" AutomationProperties.Name="Open Ambient Mode">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="AmbientBadge" CornerRadius="15" Background="#8C000000" BorderBrush="#33FFFFFF" BorderThickness="1">
+                                                <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#FFFFFF"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="AmbientBadge" Property="Background" Value="#CC000000" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Track Title & Artist — Album (fixed clean control column underneath adaptive artwork) -->
+                        <StackPanel Width="440" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" HorizontalAlignment="Center" TextAlignment="Center" />
+                        <TextBlock Text="{Binding ArtistAndAlbum}" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,12"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ArtistAndAlbum}" HorizontalAlignment="Center" TextAlignment="Center" />
+
+                        <!-- Seek Bar -->
+                        <Grid Margin="4,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding PositionText}" FontSize="11.5" MinWidth="36"
+                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                            <Slider Grid.Column="1" Style="{StaticResource MusicSliderStyle}" Margin="10,0" VerticalAlignment="Center"
+                                    Minimum="0" Maximum="{Binding SeekMaximum}" Value="{Binding PositionSeconds, Mode=TwoWay}"
+                                    SmallChange="5" LargeChange="5" IsEnabled="{Binding HasCurrent}"
+                                    helpers:MusicSeekBehavior.IsEnabled="True"
+                                    AutomationProperties.Name="Seek" AutomationProperties.HelpText="Arrow keys move 5 seconds" />
+                            <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11.5" MinWidth="36" TextAlignment="Right"
+                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <!-- Compact Codec / Source Badge -->
+                        <Border HorizontalAlignment="Center" Margin="0,8,0,8" Padding="12,3" CornerRadius="10"
+                                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                            <TextBlock Text="{Binding FormatBadgeText}" FontSize="10.5" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExternalEchoActive}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+
+                        <!-- Centered Transport Controls -->
+                        <UniformGrid Rows="1" VerticalAlignment="Center" HorizontalAlignment="Center" MinWidth="260" MaxWidth="340" Margin="0,2,0,14">
+                            <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Content="&#xE8B1;" HorizontalAlignment="Center"
+                                          IsChecked="{Binding IsShuffle, Mode=TwoWay}" IsEnabled="{Binding CanShuffle}"
+                                          ToolTip="{Binding ShuffleLabel}" AutomationProperties.Name="{Binding ShuffleLabel}" />
+                            <Button Style="{StaticResource MusicIconButtonStyle}" Width="38" Height="38" FontSize="15" HorizontalAlignment="Center"
+                                    Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}"
+                                    ToolTip="Previous (Ctrl+Left)" AutomationProperties.Name="Previous" />
+                            <Button Style="{StaticResource MusicPlayButtonStyle}" Width="50" Height="50" FontSize="18" HorizontalAlignment="Center"
+                                    Background="{DynamicResource PrimaryTextBrush}" Foreground="{DynamicResource MusicPlayGlyphBrush}"
+                                    Content="{Binding PlayPauseGlyph}" Command="{Binding PlayPauseCommand}" IsEnabled="{Binding HasCurrent}"
+                                    ToolTip="{Binding PlayPauseLabel}" AutomationProperties.Name="{Binding PlayPauseLabel}" />
+                            <Button Style="{StaticResource MusicIconButtonStyle}" Width="38" Height="38" FontSize="15" HorizontalAlignment="Center"
+                                    Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}"
+                                    ToolTip="Next (Ctrl+Right)" AutomationProperties.Name="Next" />
+                            <ToggleButton Style="{StaticResource MusicIconButtonStyle}" Content="{Binding RepeatGlyph}" HorizontalAlignment="Center"
+                                          IsChecked="{Binding IsRepeatOn, Mode=TwoWay}" IsEnabled="{Binding CanRepeat}"
+                                          ToolTip="{Binding RepeatLabel}" AutomationProperties.Name="{Binding RepeatLabel}" />
+                        </UniformGrid>
+
+                        <!-- Bottom Row: Default Output Pill + Volume Pill -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="170" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                    Command="{Binding DataContext.ToggleMusicSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    ToolTip="Audio output settings" AutomationProperties.Name="Audio output">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="pill" CornerRadius="16" Padding="12,6" MaxWidth="200"
+                                                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE7F5;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding OutputDeviceLabel}" FontSize="11.5" FontWeight="Medium"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="pill" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="pill" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <Border Grid.Column="2" CornerRadius="16" Padding="8,3"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Style="{StaticResource MusicIconButtonStyle}" Width="26" Height="26" FontSize="12"
+                                            Content="{Binding VolumeGlyph}"
+                                            Command="{Binding ToggleMuteCommand}" ToolTip="{Binding VolumeLabel}" AutomationProperties.Name="Mute" />
+                                    <Slider Grid.Column="1" Style="{StaticResource MusicSliderStyle}" Margin="4,0,4,0" VerticalAlignment="Center"
+                                            Minimum="0" Maximum="{Binding VolumeMaximum}" Value="{Binding VolumePercent, Mode=TwoWay}"
+                                            SmallChange="5" LargeChange="10" ToolTip="{Binding VolumeLabel}"
+                                            AutomationProperties.Name="Volume" AutomationProperties.HelpText="Ctrl+Up and Ctrl+Down change the volume" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- Quick launcher link when Echo Music Desktop is playing externally -->
+                        <Button HorizontalAlignment="Center" Margin="0,12,0,0" Padding="14,6" Cursor="Hand"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Visibility="{Binding IsExternalEchoActive, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding DataContext.OpenEchoMusicCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Content="Open Echo Music Desktop &#x2197;" />
+
+                        <!-- Error banner -->
+                        <Border Margin="0,12,0,0" Padding="14,10" CornerRadius="10" BorderThickness="1"
+                                BorderBrush="{DynamicResource WarningBrush}" Background="{DynamicResource CardBackgroundBrush}"
+                                Visibility="{Binding ErrorMessage, Converter={StaticResource NotNullToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
-                    </Popup>
-                </StackPanel>
-
-                <!-- ─── Dedicated Scrollable Playlist Section (Player stays fixed at top) ─── -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,16">
-                    <StackPanel>
-                        <!-- Local library: playlists and folders. YouTube Music has no cards, only its history below. -->
-                        <StackPanel Visibility="{Binding IsLocalMode, Converter={StaticResource BoolToVis}}">
-                        <!-- Section Header & Toolbar (Buttons placed below title to prevent hiding title) -->
-                        <StackPanel Margin="4,0,4,12">
-                            <!-- Row 1: Section Title & Summary -->
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
-                                <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBlock Text="{Binding BrowseTitle}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
-                                <TextBlock Text="{Binding LibraryItemsSummary}" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                            </StackPanel>
-
-                            <!-- Row 2: Action Buttons Bar (never overlaps or clips the title) -->
-                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <!-- Create Playlist Button -->
-                                <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding OpenCreatePlaylistDialogCommand}" Margin="0,0,8,6" Padding="14,6" Height="32"
-                                        ToolTip="Create new playlist in configured music folder">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Create Playlist" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- Add Folder to Library -->
-                                <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AddFolderToLibraryCommand}" Margin="0,0,8,6" Padding="12,6" Height="32"
-                                        ToolTip="Add music folders to the library. They are remembered; remove one with the × on its card.">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Add Folder" FontSize="12" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-
-                            </WrapPanel>
-                        </StackPanel>
-
-                        <!-- Responsive WrapPanel: Automatically fits more columns as screen expands, never stretches images -->
-                        <ItemsControl ItemsSource="{Binding LibraryItems}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Width="150" Margin="6" Background="{DynamicResource ElevatedCardBackgroundBrush}" 
-                                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
-                                            CornerRadius="12" Padding="10" Cursor="Hand">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                                        <Setter Property="BorderThickness" Value="1.5"/>
-                                                    </DataTrigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <Border.InputBindings>
-                                            <MouseBinding MouseAction="LeftClick" 
-                                                          Command="{Binding DataContext.SelectLibraryItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                                          CommandParameter="{Binding}"/>
-                                        </Border.InputBindings>
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-
-                                            <!-- Cover Art / Stylized Tile: Fixed height 130 for perfect square proportion -->
-                                            <Grid Grid.Row="0" Height="130" Margin="0,0,0,8">
-                                                <Border CornerRadius="8" Background="{Binding GradientBrush}" ClipToBounds="True">
-                                                    <Grid>
-                                                        <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" 
-                                                                   FontSize="36" Foreground="#66FFFFFF"
-                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                   Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}"/>
-                                                        <Image Source="{Binding CoverImage}" Stretch="UniformToFill" 
-                                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                                               Visibility="{Binding HasCover, Converter={StaticResource BoolToVis}}"/>
-                                                    </Grid>
-                                                </Border>
-
-                                                <!-- Remove an added folder (its files are not touched) -->
-                                                <Button Style="{StaticResource MusicIconButtonStyle}" Width="22" Height="22" FontSize="8"
-                                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0"
-                                                        Content="&#xE711;" Foreground="#E6FFFFFF" Background="#66000000"
-                                                        Visibility="{Binding IsRemovable, Converter={StaticResource BoolToVis}}"
-                                                        Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"
-                                                        ToolTip="Remove this folder from the library (files stay on disk)"
-                                                        AutomationProperties.Name="{Binding Title, StringFormat=Remove {0} from the library}" />
-
-                                                <!-- Quick Play button -->
-                                                <Button Style="{StaticResource MusicPlayButtonStyle}" Width="36" Height="36" FontSize="13"
-                                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,6"
-                                                        Command="{Binding DataContext.PlayLibraryItemDirectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"
-                                                        ToolTip="Play now" AutomationProperties.Name="Play playlist">
-                                                    <Button.Effect>
-                                                        <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.45" Color="#000000"/>
-                                                    </Button.Effect>
-                                                </Button>
-                                            </Grid>
-
-                                            <!-- Title -->
-                                            <TextBlock Grid.Row="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" Margin="2,0,2,2"/>
-
-                                            <!-- Subtitle / Track count -->
-                                            <TextBlock Grid.Row="2" Text="{Binding Subtitle}" FontSize="11" 
-                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" Margin="2,0,2,0"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding BrowseEmptyMessage}" Margin="12,28" TextAlignment="Center"
-                                   FontSize="13" Foreground="{DynamicResource MutedTextBrush}"
-                                   Visibility="{Binding HasLibraryItems, Converter={StaticResource InverseBoolToVis}}" />
-                        </StackPanel>
-
-                        <!-- ─── Last played: the history for the mode on show ─── -->
-                        <StackPanel Margin="4,14,4,0" AutomationProperties.Name="Last played">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <TextBlock Text="Last played" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
-                            </StackPanel>
-
-                            <ItemsControl ItemsSource="{Binding RecentPlays}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type music:SongItemViewModel}">
-                                        <Button Command="{Binding DataContext.PlayRecentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}" Cursor="Hand" Margin="0,1"
-                                                HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
-                                                ToolTip="Play" AutomationProperties.Name="{Binding Title}">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="row" CornerRadius="8" Padding="10,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                                                        <ContentPresenter />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-                                                        </Trigger>
-                                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                                            <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                            <Button.ContextMenu>
-                                                <ContextMenu MinWidth="180">
-                                                    <MenuItem Header="Play" Icon="&#xE768;"
-                                                              Command="{Binding PlacementTarget.Command, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                              CommandParameter="{Binding}" />
-                                                    <MenuItem Header="Add to queue" Icon="&#xE710;"
-                                                              Command="{Binding PlacementTarget.Tag.QueueRecentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                              CommandParameter="{Binding}" />
-                                                </ContextMenu>
-                                            </Button.ContextMenu>
-                                            <Button.Tag>
-                                                <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                            </Button.Tag>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="28" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding Number}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                                                <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Artist}" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                            <TextBlock Text="{Binding RecentPlaysEmptyMessage}" Margin="10,6" FontSize="12.5" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource MutedTextBrush}"
-                                       Visibility="{Binding HasRecentPlays, Converter={StaticResource InverseBoolToVis}}" />
                         </StackPanel>
                     </StackPanel>
-                </ScrollViewer>
+                </Border>
             </Grid>
 
-            <!-- ─── Right Drawer: Dual Queued / Songs Panel ─── -->
-            <Border x:Name="QueuePanel" Grid.Column="1" Width="340" Margin="20,0,0,0" Padding="0,16,0,8"
+            <!-- ═══ RIGHT COLUMN: 3-Division Echo Panel (Up Next | Local Songs | Last Played) ═══ -->
+            <Border x:Name="QueuePanel" Grid.Column="1" Width="420" MinWidth="360" Margin="24,0,0,0" Padding="14,12,14,10"
                     Style="{StaticResource MusicGlassCardStyle}"
-                    Visibility="{Binding IsQueueOpen, Converter={StaticResource BoolToVis}}"
+                    Visibility="{Binding ShowQueuePanel, Converter={StaticResource BoolToVis}}"
                     AutomationProperties.Name="Music panel">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -538,55 +330,110 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Header with Segmented Tabs: [ Queued ] [ Songs ] (lyrics live in Ambient Mode) -->
-                    <Grid Margin="16,0,12,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <!-- Segmented 3-Tab Switcher: [ Up Next ] [ Local Songs ] [ ↺ Last Played ] -->
+                    <Border Grid.Row="0" Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                            CornerRadius="18" Padding="3" Margin="0,0,0,12">
+                        <UniformGrid Rows="1">
+                            <RadioButton Style="{StaticResource MusicEchoTabRadioStyle}" GroupName="RightPanelTabs"
+                                         Content="Up Next"
+                                         IsChecked="{Binding IsUpNextTabSelected, Mode=TwoWay}"
+                                         AutomationProperties.Name="Up Next" />
+                            <RadioButton Style="{StaticResource MusicEchoTabRadioStyle}" GroupName="RightPanelTabs"
+                                         Content="Local Songs"
+                                         IsChecked="{Binding IsLocalSongsTabSelected, Mode=TwoWay}"
+                                         AutomationProperties.Name="Local Songs" />
+                            <RadioButton Style="{StaticResource MusicEchoTabRadioStyle}" GroupName="RightPanelTabs"
+                                         IsChecked="{Binding IsLastPlayedTabSelected, Mode=TwoWay}"
+                                         AutomationProperties.Name="Last Played">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="Last Played" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+                    </Border>
 
-                        <!-- Segmented Switcher -->
-                        <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="2">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource MusicTabRadioStyle}" Content="Queued"
-                                             IsChecked="{Binding IsQueueTabSelected, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource MusicTabRadioStyle}" Content="Songs"
-                                             IsChecked="{Binding IsSongsTabSelected, Mode=TwoWay}" />
-                            </StackPanel>
-                        </Border>
+                    <!-- ─── DIVISION 1: UP NEXT (Image 3 controls + Echo Queue list) ─── -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsUpNextTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                        <!-- Track count / Subtitle -->
-                        <TextBlock Grid.Column="1" Text="{Binding RightPanelSubtitle}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" 
-                                   VerticalAlignment="Center" Margin="8,0,4,0" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Row="0" Margin="4,0,4,10">
+                            <!-- Playing from <Source> -->
+                            <TextBlock Margin="0,0,0,10" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasQueueSource, Converter={StaticResource BoolToVis}}">
+                                <Run Text="Playing from " Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12.5" />
+                                <Run Text="{Binding QueueSourceName, Mode=OneWay}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12.5" FontWeight="SemiBold" />
+                            </TextBlock>
 
-                        <!-- Actions for Queued Tab: Add files, Clear queue -->
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" 
-                                    Visibility="{Binding IsQueueTabSelected, Converter={StaticResource BoolToVis}}">
-                            <Button Style="{StaticResource MusicIconButtonStyle}" Content="&#xE710;" Command="{Binding NowPlaying.AddFilesCommand}"
-                                    ToolTip="Add files to the queue" AutomationProperties.Name="Add files to the queue" />
-                            <Button Style="{StaticResource MusicIconButtonStyle}" Content="&#xE74D;" Command="{Binding NowPlaying.ClearQueueCommand}"
-                                    IsEnabled="{Binding NowPlaying.HasQueue}" ToolTip="Clear the queue" AutomationProperties.Name="Clear the queue" />
+                            <!-- Image 3: Auto-play Header + Toggle Switch -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Auto-play" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Add similar music when this queue ends." FontSize="12"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource MusicAutoPlaySwitchStyle}"
+                                          VerticalAlignment="Center"
+                                          IsChecked="{Binding IsAutoPlayOn, Mode=TwoWay}"
+                                          ToolTip="Automatically queue similar local songs when this queue ends"
+                                          AutomationProperties.Name="Auto-play" />
+                            </Grid>
+
+                            <!-- Image 3: "<N> up next" + Add Files + "Clear queue" -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding NowPlaying.UpNextCountText}"
+                                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource MusicIconButtonStyle}" Width="28" Height="28" FontSize="12"
+                                            Content="&#xE710;" Margin="0,0,8,0"
+                                            Command="{Binding NowPlaying.AddFilesCommand}"
+                                            ToolTip="Add music files to queue" AutomationProperties.Name="Add files to queue" />
+                                    <Button Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                            Command="{Binding NowPlaying.ClearQueueCommand}"
+                                            IsEnabled="{Binding NowPlaying.HasQueue}"
+                                            ToolTip="Clear upcoming queue" AutomationProperties.Name="Clear queue">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="focusBorder" CornerRadius="6" BorderThickness="1.5" BorderBrush="Transparent">
+                                                    <TextBlock x:Name="lbl" Text="Clear queue" FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentBrush}" Padding="4,2" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="lbl" Property="Opacity" Value="0.8" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="focusBorder" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter TargetName="lbl" Property="Opacity" Value="0.35" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
 
-                        <!-- Actions for Songs Tab: Play All, Queue All -->
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
-                                    Visibility="{Binding IsSongsTabSelected, Converter={StaticResource BoolToVis}}">
-                            <Button Style="{StaticResource MusicIconButtonStyle}" Content="&#xE768;" Command="{Binding PlaySelectedSongsCommand}"
-                                    ToolTip="Play All" AutomationProperties.Name="Play All" />
-                            <Button Style="{StaticResource MusicIconButtonStyle}" Content="&#xE710;" Command="{Binding QueueSelectedSongsCommand}"
-                                    ToolTip="Add All to Queue" AutomationProperties.Name="Queue All" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- TAB 1: Queue List -->
-                    <Grid Grid.Row="1" Visibility="{Binding IsQueueTabSelected, Converter={StaticResource BoolToVis}}">
-                        <ListBox x:Name="QueueList" ItemsSource="{Binding NowPlaying.Queue}"
-                                 Background="Transparent" BorderThickness="0" Padding="6,0"
+                        <ListBox x:Name="QueueList" Grid.Row="1" ItemsSource="{Binding NowPlaying.Queue}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                  VirtualizingPanel.ScrollUnit="Pixel"
-                                 AutomationProperties.Name="Queue"
+                                 AutomationProperties.Name="Up Next queue"
                                  MouseDoubleClick="QueueList_MouseDoubleClick"
                                  PreviewKeyDown="QueueList_PreviewKeyDown"
                                  PreviewMouseLeftButtonDown="QueueList_PreviewMouseLeftButtonDown"
@@ -597,14 +444,17 @@
                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
                                     <Setter Property="ToolTip" Value="{Binding AccessibleName}" />
                                     <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,1" />
+                                    <Setter Property="Margin" Value="0,2" />
                                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="row" CornerRadius="8" Padding="10,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                                                    <ContentPresenter />
-                                                </Border>
+                                                <Grid>
+                                                    <Border x:Name="row" CornerRadius="10" Padding="8,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                                        <ContentPresenter />
+                                                    </Border>
+                                                    <Border x:Name="activeTint" CornerRadius="10" Background="{DynamicResource AccentBrush}" Opacity="0" IsHitTestVisible="False" />
+                                                </Grid>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
                                                         <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
@@ -612,6 +462,11 @@
                                                     <Trigger Property="IsSelected" Value="True">
                                                         <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
                                                     </Trigger>
+                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <Setter TargetName="row" Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}" />
+                                                        <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="activeTint" Property="Opacity" Value="0.12" />
+                                                    </DataTrigger>
                                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                                         <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
                                                     </Trigger>
@@ -625,66 +480,48 @@
                                                 <MenuItem Header="Play" Icon="&#xE768;" Command="{Binding PlacementTarget.Tag.JumpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Move up" Icon="&#xE74A;" InputGestureText="Alt+Up" Command="{Binding PlacementTarget.Tag.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                                 <MenuItem Header="Move down" Icon="&#xE74B;" InputGestureText="Alt+Down" Command="{Binding PlacementTarget.Tag.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                                <Separator Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVis}}" />
-                                                <MenuItem Header="Play from" Icon="&#xE895;"
-                                                          ItemsSource="{Binding Candidates}"
-                                                          Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVis}}">
-                                                    <MenuItem.ItemContainerStyle>
-                                                        <Style TargetType="MenuItem">
-                                                            <Setter Property="Header" Value="{Binding Title}" />
-                                                            <Setter Property="InputGestureText" Value="{Binding Detail}" />
-                                                            <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneTime}" />
-                                                            <Setter Property="IsCheckable" Value="False" />
-                                                            <Setter Property="Command" Value="{Binding DataContext.NowPlaying.SelectCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                                                            <Setter Property="CommandParameter" Value="{Binding}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Failed}" Value="True">
-                                                                    <Setter Property="Opacity" Value="0.5" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </MenuItem.ItemContainerStyle>
-                                                </MenuItem>
                                                 <Separator />
                                                 <MenuItem Header="Remove from queue" Icon="&#xE74D;" InputGestureText="Del" Command="{Binding PlacementTarget.Tag.RemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Setter.Value>
                                     </Setter>
-                                    <Setter Property="Tag" Value="{Binding NowPlaying, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <Setter Property="Tag" Value="{Binding DataContext.NowPlaying, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                 </Style>
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type music:QueueEntryViewModel}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="30" />
+                                            <ColumnDefinition Width="42" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Grid Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="number" Text="{Binding Number}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" />
-                                            <TextBlock x:Name="nowGlyph" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                                       Foreground="{DynamicResource MusicAccentBrush}" Visibility="Collapsed" />
-                                        </Grid>
+                                        <!-- 42x42 Square Artwork Thumbnail -->
+                                        <Border Grid.Column="0" Style="{StaticResource MusicArtFrameStyle}" Width="40" Height="40" CornerRadius="7"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Grid>
+                                                <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#D9FFFFFF"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}" />
+                                                <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                                       Visibility="{Binding HasCover, Converter={StaticResource BoolToVis}}" />
+                                            </Grid>
+                                        </Border>
 
-                                        <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                            <TextBlock x:Name="title" Text="{Binding Title}" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Artist}" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding SourceLabel}" FontSize="10.5" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource MutedTextBrush}"
-                                                           Visibility="{Binding SourceLabel, Converter={StaticResource NotNullToVis}}" />
-                                            </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="title" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Artist}" FontSize="11.5"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
 
-                                        <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11.5"
+                                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
                                     </Grid>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                            <Setter TargetName="number" Property="Visibility" Value="Collapsed" />
-                                            <Setter TargetName="nowGlyph" Property="Visibility" Value="Visible" />
-                                            <Setter TargetName="title" Property="FontWeight" Value="SemiBold" />
                                             <Setter TargetName="title" Property="Foreground" Value="{DynamicResource MusicAccentBrush}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
@@ -692,29 +529,143 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
 
-                        <TextBlock Text="Nothing queued yet. Add files, or drop them here to add them to the end."
-                                   Margin="18,8" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"
-                                   Visibility="{Binding NowPlaying.HasQueue, Converter={StaticResource InverseBoolToVis}}" />
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding NowPlaying.HasQueue, Converter={StaticResource InverseBoolToVis}}">
+                            <TextBlock Text="The queue is empty" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                            <TextBlock Text="Pick songs from Local Songs or Last Played, or drop audio files anywhere."
+                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
+                                       TextAlignment="Center" MaxWidth="260" Margin="0,0,0,12" />
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Browse Local Songs"
+                                    Command="{Binding BrowseLocalSongsCommand}" HorizontalAlignment="Center" Padding="14,6" />
+                        </StackPanel>
                     </Grid>
 
-                    <!-- TAB 2: Songs List of Selected Playlist/Folder -->
-                    <Grid Grid.Row="1" Visibility="{Binding IsSongsTabSelected, Converter={StaticResource BoolToVis}}">
-                        <ListBox x:Name="SongsList" ItemsSource="{Binding SelectedSongs}"
-                                 Background="Transparent" BorderThickness="0" Padding="6,0"
+                    <!-- ─── DIVISION 2: LOCAL SONGS (with Sort By: Name, Artist, File Type — ONLY here) ─── -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsLocalSongsTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="4,0,4,10">
+                            <!-- Summary + Folder & Play All Actions -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding LocalSongsSummary}" FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" Margin="0,0,6,0"
+                                            Command="{Binding AddFolderToLibraryCommand}" ToolTip="Add a music folder from this PC">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                            <TextBlock Text="Add Folder" FontSize="11.5" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource MusicIconButtonStyle}" Width="28" Height="28" FontSize="12"
+                                            Content="&#xE72C;" Margin="0,0,6,0"
+                                            Command="{Binding RefreshLibraryCommand}"
+                                            ToolTip="Rescan local music folders" AutomationProperties.Name="Rescan local songs" />
+                                    <Button Style="{StaticResource PrimaryButtonStyle}" Padding="10,4"
+                                            Command="{Binding PlayAllLocalSongsCommand}"
+                                            IsEnabled="{Binding HasLocalSongs}"
+                                            ToolTip="Play all listed local songs">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                            <TextBlock Text="Play All" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Added custom folders chips (removable without deleting files on disk) -->
+                            <ItemsControl ItemsSource="{Binding ManagedFolders}" Margin="0,0,0,8"
+                                          Visibility="{Binding HasExtraFolders, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type music:LibraryFolderItem}">
+                                        <Border Background="{DynamicResource CardBackgroundBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                                CornerRadius="10" Padding="8,3" Margin="0,0,6,4" ToolTip="{Binding FullPath}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           VerticalAlignment="Center" MaxWidth="140" TextTrimming="CharacterEllipsis" />
+                                                <Button Style="{StaticResource MusicIconButtonStyle}" Width="18" Height="18" FontSize="8"
+                                                        Content="&#xE711;" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                        Command="{Binding DataContext.RemoveLibraryFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding FullPath}"
+                                                        ToolTip="Remove folder from Local Songs" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Sort By Filter Bar (Local Songs ONLY: Name | Artist | File Type) -->
+                            <Border Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="10,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="Sort by" FontSize="11.5" FontWeight="Medium"
+                                               Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <RadioButton Style="{StaticResource MusicSortPillRadioStyle}" GroupName="LocalSongsSort"
+                                                     Content="Name" Margin="0,0,6,0"
+                                                     IsChecked="{Binding IsSortByName, Mode=TwoWay}"
+                                                     AutomationProperties.Name="Sort by Name" />
+                                        <RadioButton Style="{StaticResource MusicSortPillRadioStyle}" GroupName="LocalSongsSort"
+                                                     Content="Artist" Margin="0,0,6,0"
+                                                     IsChecked="{Binding IsSortByArtist, Mode=TwoWay}"
+                                                     AutomationProperties.Name="Sort by Artist" />
+                                        <RadioButton Style="{StaticResource MusicSortPillRadioStyle}" GroupName="LocalSongsSort"
+                                                     Content="File Type"
+                                                     IsChecked="{Binding IsSortByFileType, Mode=TwoWay}"
+                                                     AutomationProperties.Name="Sort by File Type" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Style="{StaticResource MusicIconButtonStyle}" Width="28" Height="28" FontSize="11"
+                                            Content="{Binding LocalSortDirectionGlyph}"
+                                            Command="{Binding ToggleSortDirectionCommand}"
+                                            ToolTip="{Binding LocalSortDirectionLabel}"
+                                            AutomationProperties.Name="{Binding LocalSortDirectionLabel}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <ListBox x:Name="SongsList" Grid.Row="1" ItemsSource="{Binding LocalSongs}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                  VirtualizingPanel.ScrollUnit="Pixel"
+                                 AutomationProperties.Name="Local Songs"
                                  PreviewMouseLeftButtonUp="SongsList_MouseLeftButtonUp"
                                  PreviewKeyDown="SongsList_PreviewKeyDown">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
                                     <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,1" />
+                                    <Setter Property="Margin" Value="0,2" />
                                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="row" CornerRadius="8" Padding="10,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                                <Border x:Name="row" CornerRadius="10" Padding="8,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Cursor="Hand">
                                                     <ContentPresenter />
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -734,101 +685,216 @@
                                     <Setter Property="ContextMenu">
                                         <Setter.Value>
                                             <ContextMenu MinWidth="180">
-                                                <MenuItem Header="Play" Icon="&#xE768;" Command="{Binding DataContext.PlaySongCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                                <MenuItem Header="Add to queue" Icon="&#xE710;" Command="{Binding DataContext.QueueSongCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="Play" Icon="&#xE768;" Command="{Binding PlacementTarget.Tag.PlaySongCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="Add to queue" Icon="&#xE710;" Command="{Binding PlacementTarget.Tag.QueueSongCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Setter.Value>
                                     </Setter>
+                                    <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                 </Style>
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type music:SongItemViewModel}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="42" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Grid.Column="0" Text="{Binding Number}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                        <Border Grid.Column="0" Style="{StaticResource MusicArtFrameStyle}" Width="40" Height="40" CornerRadius="7"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Grid>
+                                                <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#D9FFFFFF"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}" />
+                                                <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                                       Visibility="{Binding HasCover, Converter={StaticResource BoolToVis}}" />
+                                            </Grid>
+                                        </Border>
 
-                                        <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" FontWeight="Medium" />
-                                            <TextBlock Text="{Binding Artist}" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Artist}" FontSize="11.5"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
 
-                                        <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource CardBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                                    CornerRadius="6" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileType}" FontSize="9.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding DurationText}" FontSize="11.5"
+                                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" MinWidth="34" TextAlignment="Right" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
 
-                        <TextBlock Text="No songs found in this playlist or folder."
-                                   Margin="18,8" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSongs.Count}" Value="0">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding HasLocalSongs, Converter={StaticResource InverseBoolToVis}}">
+                            <TextBlock Text="No local songs found" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                            <TextBlock Text="Add a folder containing MP3, FLAC, WAV, M4A, or OGG files."
+                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
+                                       TextAlignment="Center" MaxWidth="260" Margin="0,0,0,12" />
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Content="Add Music Folder"
+                                    Command="{Binding AddFolderToLibraryCommand}" HorizontalAlignment="Center" Padding="14,6" />
+                        </StackPanel>
                     </Grid>
 
+                    <!-- ─── DIVISION 3: LAST PLAYED (Image 4 header + playback history) ─── -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsLastPlayedTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="4,0,4,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="Last played" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding RecentPlaysSummary}" FontSize="12"
+                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                    Command="{Binding ClearRecentPlaysCommand}"
+                                    IsEnabled="{Binding HasRecentPlays}"
+                                    ToolTip="Clear listening history" AutomationProperties.Name="Clear Last Played">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="focusBorder" CornerRadius="6" BorderThickness="1.5" BorderBrush="Transparent">
+                                            <TextBlock x:Name="clr" Text="Clear" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" Padding="4,2" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="clr" Property="Opacity" Value="0.8" />
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="focusBorder" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter TargetName="clr" Property="Opacity" Value="0.35" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+
+                        <ListBox x:Name="RecentPlaysList" Grid.Row="1" ItemsSource="{Binding RecentPlays}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                 VirtualizingPanel.ScrollUnit="Pixel"
+                                 AutomationProperties.Name="Last Played"
+                                 PreviewMouseLeftButtonUp="RecentPlaysList_MouseLeftButtonUp"
+                                 PreviewKeyDown="RecentPlaysList_PreviewKeyDown">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,2" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="row" CornerRadius="10" Padding="8,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Cursor="Hand">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="ContextMenu">
+                                        <Setter.Value>
+                                            <ContextMenu MinWidth="180">
+                                                <MenuItem Header="Play" Icon="&#xE768;" Command="{Binding PlacementTarget.Tag.PlayRecentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="Add to queue" Icon="&#xE710;" Command="{Binding PlacementTarget.Tag.QueueRecentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            </ContextMenu>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type music:SongItemViewModel}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="42" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Style="{StaticResource MusicArtFrameStyle}" Width="40" Height="40" CornerRadius="7"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Grid>
+                                                <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#D9FFFFFF"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Visibility="{Binding HasCover, Converter={StaticResource InverseBoolToVis}}" />
+                                                <Image Source="{Binding CoverImage}" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                                       Visibility="{Binding HasCover, Converter={StaticResource BoolToVis}}" />
+                                            </Grid>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Artist}" FontSize="11.5"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource CardBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                                    CornerRadius="6" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileType}" FontSize="9.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding DurationText}" FontSize="11.5"
+                                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" MinWidth="34" TextAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                    Visibility="{Binding HasRecentPlays, Converter={StaticResource InverseBoolToVis}}">
+                            <TextBlock Text="Nothing played yet" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                            <TextBlock Text="{Binding RecentPlaysEmptyMessage}" FontSize="12"
+                                       Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- ─── Modal 1: Create Playlist Dialog ─── -->
-        <Grid Grid.Row="0" Grid.RowSpan="2" Background="#B2000000"
-              Visibility="{Binding IsCreatePlaylistOpen, Converter={StaticResource BoolToVis}}"
-              Panel.ZIndex="100">
-            <Border Width="420" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
-                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1.5"
-                    CornerRadius="16" Padding="28">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="#000000" />
-                </Border.Effect>
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock Text="Create Playlist" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <TextBlock Text="Enter a name for your new playlist. It will be saved into your designated playlist folder as an .m3u playlist."
-                               FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
-
-                    <TextBlock Text="Playlist Name" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
-                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,14">
-                        <TextBox Text="{Binding NewPlaylistName, UpdateSourceTrigger=PropertyChanged}" CaretBrush="{DynamicResource PrimaryTextBrush}"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" VerticalAlignment="Center"/>
-                    </Border>
-
-                    <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="8" Padding="12,8" Margin="0,0,0,20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Grid.Column="1" Text="{Binding SelectedPlaylistPath}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CancelCreatePlaylistCommand}" Content="Cancel" Margin="0,0,10,0" Padding="16,8"/>
-                        <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ConfirmCreatePlaylistCommand}" Content="Create" Padding="20,8"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- ─── Modal 2: Music Settings Dialog ─── -->
+        <!-- ─── Modal 1: Music Settings Dialog ─── -->
         <Grid Grid.Row="0" Grid.RowSpan="2" Background="#B2000000"
               Visibility="{Binding IsMusicSettingsOpen, Converter={StaticResource BoolToVis}}"
               Panel.ZIndex="100">
@@ -841,279 +907,219 @@
                 </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid Grid.Row="0" Margin="0,0,0,18">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <TextBlock Text="Music Settings" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Music Settings" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button Style="{StaticResource MusicIconButtonStyle}" HorizontalAlignment="Right" Content="&#xE711;"
                                 Command="{Binding CloseMusicSettingsCommand}" ToolTip="Close" />
                     </Grid>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
                         <StackPanel>
+                            <TextBlock Text="Music Library Folder" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                            <TextBlock Text="Local music collections and playlists are read from this folder."
+                                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
-                        <!-- Library & Playlist Storage Path -->
-                        <TextBlock Text="Music &amp; Playlist Folder" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                        <TextBlock Text="Created playlists and local music collections are saved and read from this folder."
-                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,18">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding SelectedPlaylistPath}" FontSize="12.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ChangePlaylistPathCommand}" Padding="12,6" Content="Change Path…" />
+                                </Grid>
+                            </Border>
 
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,18">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{Binding SelectedPlaylistPath}" FontSize="12.5" Foreground="{DynamicResource PrimaryTextBrush}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ChangePlaylistPathCommand}" Padding="12,6" Content="Change Path…"/>
+                            <TextBlock Text="Lyrics" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                            <TextBlock Text="Embedded lyrics" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <TextBlock Text="Read synchronized or plain lyrics already stored in local music files."
+                                                       FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding Lyrics.EmbeddedEnabled, Mode=TwoWay}" />
+                                    </Grid>
+                                    <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                            <TextBlock Text="Online synchronized lyrics" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <TextBlock Text="Use LRCLIB and Kugou for local songs."
+                                                       FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding Lyrics.OnlineEnabled, Mode=TwoWay}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Ambient Mode" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                            <TextBlock Text="Open automatically as a screensaver" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <TextBlock Text="While music is playing and the PC is left alone, Ambient Mode fills the screen with album art and lyrics."
+                                                       FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding AmbientAutoEnter, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Open Ambient Mode automatically" />
+                                    </Grid>
+                                    <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10" />
+                                    <Grid IsEnabled="{Binding AmbientAutoEnter}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Open after being idle for" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <ComboBox Grid.Column="1" Style="{DynamicResource AppComboBoxStyle}" MinWidth="120"
+                                                  ItemsSource="{Binding AmbientIdleChoices}" SelectedItem="{Binding AmbientIdleMinutes, Mode=TwoWay}"
+                                                  AutomationProperties.Name="Idle minutes before Ambient Mode opens">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding StringFormat={}{0} min}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Auto-play" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="Add similar music when queue ends" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="Automatically appends matching songs from your local library when playback reaches the end of the queue."
+                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                                              IsChecked="{Binding IsAutoPlayOn, Mode=TwoWay}" />
+                                </Grid>
+                            </Border>
+
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Keyboard shortcuts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Padding="10,3"
+                                        Content="Reset all" Command="{Binding Shortcuts.ResetAllCommand}" />
                             </Grid>
-                        </Border>
+                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                            <TextBlock Text="Work outside AxePower" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <TextBlock Text="{Binding Shortcuts.GlobalHotkeysNote}" FontSize="11.5" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding Shortcuts.GlobalHotkeysEnabled, Mode=TwoWay}" />
+                                    </Grid>
 
-                        <!-- Lyrics privacy and provider controls -->
-                        <TextBlock Text="Lyrics" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Embedded lyrics" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="Read synchronized or plain lyrics already stored in local music files."
-                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding Lyrics.EmbeddedEnabled, Mode=TwoWay}"/>
-                                </Grid>
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Online synchronized lyrics" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="Use LRCLIB and Kugou for local songs. YouTube songs also fall back to the video's timed captions."
-                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding Lyrics.OnlineEnabled, Mode=TwoWay}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                    <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10" />
 
-                        <!-- Ambient Mode: full screen, optionally opened like a screensaver -->
-                        <TextBlock Text="Ambient Mode" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Open automatically as a screensaver" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="While music is playing and the PC is left alone, Ambient Mode fills the screen with the album art and lyrics. Moving the mouse, clicking or pressing a key closes it. Never covers a game or a full screen video."
-                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding AmbientAutoEnter, Mode=TwoWay}"
-                                              AutomationProperties.Name="Open Ambient Mode automatically"/>
-                                </Grid>
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-                                <Grid IsEnabled="{Binding AmbientAutoEnter}">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Open after being idle for" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <ComboBox Grid.Column="1" Style="{DynamicResource AppComboBoxStyle}" MinWidth="120"
-                                              ItemsSource="{Binding AmbientIdleChoices}" SelectedItem="{Binding AmbientIdleMinutes, Mode=TwoWay}"
-                                              AutomationProperties.Name="Idle minutes before Ambient Mode opens">
-                                        <ComboBox.ItemTemplate>
+                                    <ItemsControl ItemsSource="{Binding Shortcuts.Shortcuts}">
+                                        <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding StringFormat={}{0} min}"/>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                                        <Button Grid.Column="1" MinWidth="150" Padding="10,5" Margin="0,0,6,0"
+                                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                                Content="{Binding DisplayBinding}"
+                                                                Command="{Binding RecordCommand}"
+                                                                ToolTip="Click, then press the keys you want. Esc cancels, Backspace clears." />
+
+                                                        <Button Grid.Column="2" Style="{StaticResource MusicIconButtonStyle}" Content="&#xE777;"
+                                                                ToolTip="Back to the default"
+                                                                Command="{Binding DataContext.Shortcuts.ResetOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </Grid>
+
+                                                    <TextBlock Text="{Binding Error}" FontSize="11" Margin="0,2,0,0" Foreground="#F59E0B" TextWrapping="Wrap"
+                                                               Visibility="{Binding Error, Converter={StaticResource NotNullToVis}}" />
+                                                    <TextBlock Text="{Binding SystemConflict}" FontSize="11" Margin="0,2,0,0" Foreground="#EF4444" TextWrapping="Wrap"
+                                                               Visibility="{Binding SystemConflict, Converter={StaticResource NotNullToVis}}" />
+                                                </StackPanel>
                                             </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
-                        <!-- Streamed audio: how it is fetched and how much is kept -->
-                        <TextBlock Text="Streamed audio" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Download before playing" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="Slower to start, but steadier on a weak connection. Off means playback begins while the track is still arriving."
-                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding Sources.CacheStreamsToDisk, Mode=TwoWay}"/>
-                                </Grid>
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Cached audio" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="{Binding Sources.CacheSizeText}" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Padding="12,5" Content="Clear"
-                                            VerticalAlignment="Center" Command="{Binding Sources.ClearCacheCommand}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                    <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10" />
 
-                        <!-- Discovery: keep the queue going when it runs out -->
-                        <TextBlock Text="Discovery" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Keep the queue going" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="When you reach the last track, AxePower asks the active source for more music like it and adds it to the end. It never changes what you queued yourself."
-                                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding NowPlaying.IsDiscoveryOn, Mode=TwoWay}"/>
-                                </Grid>
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-                                <TextBlock Text="Variety" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                <TextBlock Text="How far recommendations stray from what is playing."
-                                           FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,4"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Similar" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
-                                    <Slider Grid.Column="1" Style="{StaticResource MusicThinSliderStyle}" Margin="8,0" VerticalAlignment="Center"
-                                            Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
-                                            Value="{Binding Sources.DiscoveryVariety, Mode=TwoWay}"
-                                            AutomationProperties.Name="Discovery variety"/>
-                                    <TextBlock Grid.Column="2" Text="Adventurous" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Seek step" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Slider Style="{StaticResource MusicThinSliderStyle}" Width="150" VerticalAlignment="Center"
+                                                    Minimum="1" Maximum="60" SmallChange="1" LargeChange="5"
+                                                    Value="{Binding Shortcuts.SeekSeconds, Mode=TwoWay}"
+                                                    AutomationProperties.Name="Seek step in seconds" />
+                                            <TextBlock Text="{Binding Shortcuts.SeekSeconds, StringFormat={}{0} s}" MinWidth="40" Margin="8,0,0,0"
+                                                       FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                    </Grid>
 
-                        <!-- Shortcuts -->
-                        <Grid Margin="0,0,0,4">
-                            <TextBlock Text="Keyboard shortcuts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                            <Button Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Padding="10,3"
-                                    Content="Reset all" Command="{Binding Shortcuts.ResetAllCommand}"/>
-                        </Grid>
-                        <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,20">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Work outside AxePower" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                        <TextBlock Text="{Binding Shortcuts.GlobalHotkeysNote}" FontSize="11.5" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"
-                                              IsChecked="{Binding Shortcuts.GlobalHotkeysEnabled, Mode=TwoWay}"/>
-                                </Grid>
-
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-
-                                <ItemsControl ItemsSource="{Binding Shortcuts.Shortcuts}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,0,0,6">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
-
-                                                    <Button Grid.Column="1" MinWidth="150" Padding="10,5" Margin="0,0,6,0"
-                                                            Style="{StaticResource SecondaryButtonStyle}"
-                                                            Content="{Binding DisplayBinding}"
-                                                            Command="{Binding RecordCommand}"
-                                                            ToolTip="Click, then press the keys you want. Esc cancels, Backspace clears."/>
-
-                                                    <Button Grid.Column="2" Style="{StaticResource MusicIconButtonStyle}" Content="&#xE777;"
-                                                            ToolTip="Back to the default"
-                                                            Command="{Binding DataContext.Shortcuts.ResetOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"/>
-                                                </Grid>
-
-                                                <TextBlock Text="{Binding Error}" FontSize="11" Margin="0,2,0,0" Foreground="#F59E0B" TextWrapping="Wrap"
-                                                           Visibility="{Binding Error, Converter={StaticResource NotNullToVis}}"/>
-                                                <TextBlock Text="{Binding SystemConflict}" FontSize="11" Margin="0,2,0,0" Foreground="#EF4444" TextWrapping="Wrap"
-                                                           Visibility="{Binding SystemConflict, Converter={StaticResource NotNullToVis}}"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <Separator Background="{DynamicResource CardBorderBrush}" Margin="0,10"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Seek step" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Slider Style="{StaticResource MusicThinSliderStyle}" Width="150" VerticalAlignment="Center"
-                                                Minimum="1" Maximum="60" SmallChange="1" LargeChange="5"
-                                                Value="{Binding Shortcuts.SeekSeconds, Mode=TwoWay}"
-                                                AutomationProperties.Name="Seek step in seconds"/>
-                                        <TextBlock Text="{Binding Shortcuts.SeekSeconds, StringFormat={}{0} s}" MinWidth="40" Margin="8,0,0,0"
-                                                   FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Volume step" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Slider Style="{StaticResource MusicThinSliderStyle}" Width="150" VerticalAlignment="Center"
-                                                Minimum="1" Maximum="25" SmallChange="1" LargeChange="5"
-                                                Value="{Binding Shortcuts.VolumeStepPercent, Mode=TwoWay}"
-                                                AutomationProperties.Name="Volume step in percent"/>
-                                        <TextBlock Text="{Binding Shortcuts.VolumeStepPercent, StringFormat={}{0}%}" MinWidth="40" Margin="8,0,0,0"
-                                                   FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Volume step" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Slider Style="{StaticResource MusicThinSliderStyle}" Width="150" VerticalAlignment="Center"
+                                                    Minimum="1" Maximum="25" SmallChange="1" LargeChange="5"
+                                                    Value="{Binding Shortcuts.VolumeStepPercent, Mode=TwoWay}"
+                                                    AutomationProperties.Name="Volume step in percent" />
+                                            <TextBlock Text="{Binding Shortcuts.VolumeStepPercent, StringFormat={}{0}%}" MinWidth="40" Margin="8,0,0,0"
+                                                       FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
 
                     <Button Grid.Row="2" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" Margin="0,16,0,0"
-                            Command="{Binding CloseMusicSettingsCommand}" Content="Done" Padding="24,8"/>
+                            Command="{Binding CloseMusicSettingsCommand}" Content="Done" Padding="24,8" />
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- ─── Modal 3: Mobile Connect QR Dialog ─── -->
+        <!-- ─── Modal 2: Mobile Connect QR Dialog ─── -->
         <Grid Grid.Row="0" Grid.RowSpan="2" Background="#B2000000"
               Visibility="{Binding IsMobileConnectOpen, Converter={StaticResource BoolToVis}}"
               Panel.ZIndex="100">
@@ -1126,26 +1132,24 @@
                 </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0" Margin="0,0,0,20">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xED14;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <TextBlock Text="Connect Mobile Remote" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xED14;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Connect Mobile Remote" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button Style="{StaticResource MusicIconButtonStyle}" HorizontalAlignment="Right" Content="&#xE711;"
                                 Command="{Binding CloseMobileConnectCommand}" ToolTip="Close" />
                     </Grid>
 
                     <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- QR Code Frame / Glass card -->
                         <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
                                 BorderThickness="1" CornerRadius="16" Padding="24" HorizontalAlignment="Center" Margin="0,0,0,18">
                             <StackPanel HorizontalAlignment="Center">
-                                <!-- QR Glyph Visual -->
                                 <Border Background="#1AFFFFFF" CornerRadius="12" Width="180" Height="180" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Viewbox Width="130" Height="130">
                                         <TextBlock Text="&#xED14;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1157,14 +1161,13 @@
                         </Border>
 
                         <TextBlock Text="Scan this QR code with your mobile app to pair, control playback, and sync your queue in real time."
-                                   FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,12" MaxWidth="360"/>
+                                   FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,12" MaxWidth="360" />
                     </StackPanel>
 
                     <Button Grid.Row="2" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" Margin="0,16,0,0"
-                            Command="{Binding CloseMobileConnectCommand}" Content="Done" Padding="24,8"/>
+                            Command="{Binding CloseMobileConnectCommand}" Content="Done" Padding="24,8" />
                 </Grid>
             </Border>
         </Grid>
-
     </Grid>
 </UserControl>

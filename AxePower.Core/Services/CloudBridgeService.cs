@@ -37,7 +37,7 @@ public sealed class CloudBridgeService : IDisposable
         "It comes back once the connection is locked to your sign-in.";
 
     private static readonly Uri SupabaseRealtimeEndpoint = new(
-        "wss://kjnqsgdlcytpooueymdt.supabase.co/realtime/v1/websocket?apikey=sb_publishable__WFKuy8jF5iwSMH0dgTikw_Hv864_Pp&vsn=1.0.0");
+        "wss://hdmyjmisnatrhbaemiwq.supabase.co/realtime/v1/websocket?apikey=sb_publishable_Tv0veFKh9YGzHjodweK-AQ_lmIJUCSZ&vsn=1.0.0");
 
     private readonly AccountService _accountService;
     private readonly SystemTelemetryService _telemetryService;

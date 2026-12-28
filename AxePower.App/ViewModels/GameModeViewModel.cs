@@ -30,6 +30,8 @@ public partial class GameModeViewModel : ObservableObject
     private readonly IMemoryOptimizerService? _memoryOptimizer;
     private readonly SystemTelemetryService? _telemetryService;
     private readonly MsiAfterburnerService? _msiAfterburnerService;
+    private readonly DualSenseService? _dualSenseService;
+    private readonly PerformanceHudService? _performanceHudService;
     private readonly IGameModePrompts? _gameModePrompts;
 
     /// <summary>Set while a list is rebuilt or bulk-selected, so each row change does not save.</summary>
@@ -60,8 +62,19 @@ public partial class GameModeViewModel : ObservableObject
     partial void OnIsManualGameModeActiveChanged(bool value)
     {
         GameModeStatusHeader = value ? "GAMEMODE IS ACTIVE" : "TURN ON GAMEMODE";
-        ServicesPausedCountText = value ? "14" : "0";
-        RamFreedText = value ? "2.3 GB" : "0 MB";
+        if (value)
+        {
+            ServicesPausedCountText = "14";
+            if (string.IsNullOrEmpty(RamFreedText) || RamFreedText == "0 MB")
+            {
+                RamFreedText = "2.3 GB";
+            }
+        }
+        else
+        {
+            ServicesPausedCountText = "0";
+            RamFreedText = "0 MB";
+        }
         if (!_followingAppliedMode) _ = ApplyGameModeStateAsync(value);
     }
 
@@ -106,6 +119,8 @@ public partial class GameModeViewModel : ObservableObject
 
     [ObservableProperty]
     private string _memorySummary = string.Empty;
+
+    private bool _syncingControllerNavigation;
 
     [ObservableProperty]
     private bool _isControllerNavigationEnabled;
@@ -244,6 +259,137 @@ public partial class GameModeViewModel : ObservableObject
 
     public IEnumerable<PowerMode> AvailableModes => Enum.GetValues(typeof(PowerMode)).Cast<PowerMode>();
 
+    // --- Minimal Corner Performance HUD ---
+    public sealed record PerformanceHudCornerOption(PerformanceHudCorner Corner, string Label);
+
+    [ObservableProperty]
+    private PerformanceHudMode _selectedPerformanceHudMode;
+
+    [ObservableProperty]
+    private PerformanceHudCorner _selectedPerformanceHudCorner;
+
+    [ObservableProperty]
+    private string _performanceHudHotkeyDisplay = "Ctrl+Shift+O";
+
+    public IEnumerable<PerformanceHudMode> AvailablePerformanceHudModes =>
+        Enum.GetValues(typeof(PerformanceHudMode)).Cast<PerformanceHudMode>();
+
+    public IReadOnlyList<PerformanceHudCornerOption> AvailablePerformanceHudCorners { get; } = new[]
+    {
+        new PerformanceHudCornerOption(PerformanceHudCorner.TopLeft, "Top Left"),
+        new PerformanceHudCornerOption(PerformanceHudCorner.TopRight, "Top Right"),
+        new PerformanceHudCornerOption(PerformanceHudCorner.BottomLeft, "Bottom Left"),
+        new PerformanceHudCornerOption(PerformanceHudCorner.BottomRight, "Bottom Right")
+    };
+
+    partial void OnSelectedPerformanceHudModeChanged(PerformanceHudMode value)
+    {
+        if (_performanceHudService != null)
+        {
+            _performanceHudService.SetMode(value);
+        }
+        else
+        {
+            var settings = _settingsService.GetSettings();
+            if (settings.PerformanceHudMode != value)
+            {
+                settings.PerformanceHudMode = value;
+                _settingsService.SaveSettings(settings, notifyListeners: false);
+            }
+        }
+    }
+
+    partial void OnSelectedPerformanceHudCornerChanged(PerformanceHudCorner value)
+    {
+        if (_performanceHudService != null)
+        {
+            _performanceHudService.SetCorner(value);
+        }
+        else
+        {
+            var settings = _settingsService.GetSettings();
+            if (settings.PerformanceHudCorner != value)
+            {
+                settings.PerformanceHudCorner = value;
+                _settingsService.SaveSettings(settings, notifyListeners: false);
+            }
+        }
+    }
+
+    // --- DualSense Haptics & Adaptive Triggers ---
+    private bool _syncingDualSenseProfile;
+
+    [ObservableProperty]
+    private bool _isDualSenseConnected;
+
+    [ObservableProperty]
+    private string _dualSenseStatusText = "No DualSense detected";
+
+    [ObservableProperty]
+    private DualSenseTriggerProfile _selectedDualSenseProfile = DualSenseTriggerProfile.Off;
+
+    public IEnumerable<DualSenseTriggerProfile> AvailableDualSenseProfiles =>
+        Enum.GetValues(typeof(DualSenseTriggerProfile)).Cast<DualSenseTriggerProfile>();
+
+    partial void OnSelectedDualSenseProfileChanged(DualSenseTriggerProfile value)
+    {
+        if (_syncingDualSenseProfile || _dualSenseService == null) return;
+        if (_dualSenseService.ApplyProfile(value, value, lightbar: value == DualSenseTriggerProfile.Off ? ((byte)0, (byte)120, (byte)255) : ((byte)0, (byte)229, (byte)160)))
+        {
+            _notificationService?.Show($"DualSense triggers set to {value}.");
+        }
+        else
+        {
+            RefreshDualSense();
+            _notificationService?.Show("No PS5 DualSense controller connected over USB or Bluetooth.");
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshDualSense()
+    {
+        if (_dualSenseService == null) return;
+        var info = _dualSenseService.Detect();
+        IsDualSenseConnected = info.IsConnected;
+        DualSenseStatusText = info.IsConnected
+            ? $"{info.DeviceName} ({info.ConnectionType})"
+            : "Connect PS5 DualSense (USB/BT)";
+
+        if (!info.IsConnected && SelectedDualSenseProfile != DualSenseTriggerProfile.Off)
+        {
+            _syncingDualSenseProfile = true;
+            try
+            {
+                SelectedDualSenseProfile = DualSenseTriggerProfile.Off;
+            }
+            finally
+            {
+                _syncingDualSenseProfile = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task TestDualSenseHaptics()
+    {
+        if (_dualSenseService == null) return;
+        RefreshDualSense();
+        if (!IsDualSenseConnected)
+        {
+            _notificationService?.Show("No DualSense controller detected over USB or Bluetooth.");
+            return;
+        }
+
+        bool ok = await _dualSenseService.TestHapticPulseAsync(SelectedDualSenseProfile);
+        if (!ok)
+        {
+            RefreshDualSense();
+        }
+        _notificationService?.Show(ok
+            ? $"DualSense haptic pulse sent ({DualSenseStatusText})."
+            : "Failed to send pulse to DualSense controller.");
+    }
+
     public GameModeViewModel(
         SettingsService settingsService,
         NotificationService notificationService,
@@ -258,7 +404,9 @@ public partial class GameModeViewModel : ObservableObject
         SystemTelemetryService? telemetryService = null,
         MsiAfterburnerService? msiAfterburnerService = null,
         IGameModePrompts? gameModePrompts = null,
-        IOperationPrompts? operationPrompts = null)
+        IOperationPrompts? operationPrompts = null,
+        DualSenseService? dualSenseService = null,
+        PerformanceHudService? performanceHudService = null)
     {
         _gameModePrompts = gameModePrompts;
         _operationPrompts = operationPrompts ?? new OperationPrompts();
@@ -290,11 +438,47 @@ public partial class GameModeViewModel : ObservableObject
         _memoryOptimizer = memoryOptimizer;
         _telemetryService = telemetryService;
         _msiAfterburnerService = msiAfterburnerService;
-
-        if (_controllerService != null)
+        _dualSenseService = dualSenseService ?? new DualSenseService();
+        _performanceHudService = performanceHudService;
+        if (_performanceHudService != null)
         {
-            IsControllerNavigationEnabled = _controllerService.IsRunning();
+            _selectedPerformanceHudMode = _performanceHudService.CurrentMode;
+            _selectedPerformanceHudCorner = _performanceHudService.CurrentCorner;
+            _performanceHudService.ModeChanged += (_, mode) =>
+            {
+                if (_selectedPerformanceHudMode != mode)
+                {
+                    _selectedPerformanceHudMode = mode;
+                    OnPropertyChanged(nameof(SelectedPerformanceHudMode));
+                }
+            };
+            _performanceHudService.CornerChanged += (_, corner) =>
+            {
+                if (_selectedPerformanceHudCorner != corner)
+                {
+                    _selectedPerformanceHudCorner = corner;
+                    OnPropertyChanged(nameof(SelectedPerformanceHudCorner));
+                }
+            };
         }
+        else
+        {
+            var s = settingsService.GetSettings();
+            _selectedPerformanceHudMode = s.PerformanceHudMode;
+            _selectedPerformanceHudCorner = s.PerformanceHudCorner;
+        }
+        _performanceHudHotkeyDisplay = settingsService.GetSettings().PerformanceHudHotkey;
+        settingsService.OnSettingsChanged += (_, s) =>
+        {
+            PerformanceHudHotkeyDisplay = string.IsNullOrWhiteSpace(s.PerformanceHudHotkey) ? "None" : s.PerformanceHudHotkey;
+        };
+        RefreshDualSense();
+
+        ControllerNavigationCoordinator.Attach(
+            _controllerService,
+            this,
+            static (vm, enabled) => vm.ApplyControllerNavigationState(enabled),
+            static (vm, paused) => vm.HandleControllerPausedChanged(paused));
 
         LoadSettings();
         _ = RefreshBackgroundAppsAsync();
@@ -1191,6 +1375,8 @@ public partial class GameModeViewModel : ObservableObject
             await _powerPlanService.ApplyModeAsync(PowerMode.GameMode);
             KillSelectedNow();
             OptimizeSelectedServices();
+            if (AutoFlushRamOnGameLaunch)
+                await OptimizeRamNowAsync();
             RefreshActiveGameDetection();
             _notificationService.Show("⚡ Game Mode activated! GameMode power plan engaged.");
         }
@@ -1233,33 +1419,48 @@ public partial class GameModeViewModel : ObservableObject
         IsPs5ModeSelected = true;
     }
 
+    partial void OnIsControllerNavigationEnabledChanged(bool value)
+    {
+        if (_syncingControllerNavigation) return;
+        _ = SetControllerNavigationEnabledAsync(value);
+    }
+
+    private void ApplyControllerNavigationState(bool enabled)
+    {
+        _syncingControllerNavigation = true;
+        try
+        {
+            if (IsControllerNavigationEnabled != enabled)
+            {
+                IsControllerNavigationEnabled = enabled;
+            }
+        }
+        finally
+        {
+            _syncingControllerNavigation = false;
+        }
+    }
+
+    private void HandleControllerPausedChanged(bool paused)
+    {
+        ControllerNavigationCoordinator.NotifyPauseChangedOnce(_notificationService, paused, IsPs5ModeSelected);
+        RefreshControllerStatus();
+    }
+
+    private Task SetControllerNavigationEnabledAsync(bool enable) =>
+        ControllerNavigationCoordinator.SetEnabledAsync(
+            _controllerService,
+            _notificationService,
+            enable,
+            () => IsControllerBusy,
+            busy => IsControllerBusy = busy,
+            ApplyControllerNavigationState);
+
     [RelayCommand]
     public async Task ToggleControllerNavigationAsync()
     {
         if (_controllerService == null || IsControllerBusy) return;
-
-        IsControllerBusy = true;
-        try
-        {
-            var newState = await _controllerService.ToggleAsync();
-            IsControllerNavigationEnabled = newState == ControllerNavigationState.Running;
-            if (IsControllerNavigationEnabled)
-            {
-                _notificationService.Show("Controller Navigation Enabled (Gopher360)");
-            }
-            else
-            {
-                _notificationService.Show("Controller Navigation Disabled");
-            }
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowFailure("Start controller navigation", ex);
-        }
-        finally
-        {
-            IsControllerBusy = false;
-        }
+        await SetControllerNavigationEnabledAsync(!_controllerService.IsRunning());
     }
 
     [RelayCommand]
@@ -1317,17 +1518,17 @@ public partial class GameModeViewModel : ObservableObject
 
             if (GamepadType == ConnectedGamepadType.PlayStation5)
             {
-                ControllerStatusText = "Connected";
+                ControllerStatusText = _controllerService.IsPaused ? "Connected • Paused" : "Connected";
                 IsPs5ModeSelected = true;
             }
             else if (GamepadType == ConnectedGamepadType.Xbox)
             {
-                ControllerStatusText = "Connected";
+                ControllerStatusText = _controllerService.IsPaused ? "Connected • Paused" : "Connected";
                 IsPs5ModeSelected = false;
             }
             else
             {
-                ControllerStatusText = "no controller detected";
+                ControllerStatusText = _controllerService.IsPaused ? "Paused (no controller)" : "no controller detected";
             }
         }
         else
@@ -1337,6 +1538,7 @@ public partial class GameModeViewModel : ObservableObject
         }
 
         UpdateControllerDisplay();
+        RefreshDualSense();
     }
 
     private void UpdateControllerDisplay()

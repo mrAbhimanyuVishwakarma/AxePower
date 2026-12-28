@@ -33,7 +33,7 @@
             <Grid Grid.Row="0" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Top">
                 <Grid.Style>
                     <Style TargetType="Grid">
-                        <Setter Property="Margin" Value="28,16,10,0"/>
+                        <Setter Property="Margin" Value="20,14,10,0"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
                                 <Setter Property="Margin" Value="17,16,17,0"/>
@@ -48,7 +48,7 @@
                 </Grid.ColumnDefinitions>
                 <!-- Collapsed, the logo is the way back out; expanded it is only the logo -->
                 <Button Grid.Column="0" Command="{Binding ToggleSidebarCommand}" IsEnabled="{Binding IsSidebarCollapsed}"
-                        AutomationProperties.Name="Expand the sidebar">
+                        AutomationProperties.Name="Expand the sidebar" VerticalAlignment="Center">
                     <Button.Style>
                         <Style TargetType="Button">
                             <Setter Property="Cursor" Value="Arrow"/>
@@ -67,10 +67,53 @@
                             </Style.Triggers>
                         </Style>
                     </Button.Style>
-                    <Image Source="{DynamicResource AppIconImage}" Width="38" Height="38" />
+                    <Image Source="{DynamicResource AppIconImage}" RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Setter Property="Width" Value="42"/>
+                                <Setter Property="Height" Value="42"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                        <Setter Property="Width" Value="38"/>
+                                        <Setter Property="Height" Value="38"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
                 </Button>
-                <TextBlock Grid.Column="1" Text="AxePower" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0"
-                           Style="{StaticResource SidebarLabelStyle}"/>
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVis}}">
+                    <TextBlock FontSize="21.5" FontWeight="ExtraBold" LineHeight="23" LineStackingStrategy="BlockLineHeight">
+                        <Run Text="Axe" Foreground="{DynamicResource PrimaryTextBrush}"/><Run Text="Power" Foreground="#00B4FF"/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="1,-1,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <TextBlock Text="by " FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                        <Button Click="OnAuthorLinkClick"
+                                Focusable="False"
+                                Cursor="Hand"
+                                WindowChrome.IsHitTestVisibleInChrome="True"
+                                ToolTip="https://www.mrabhimanyu.com/"
+                                AutomationProperties.Name="Visit mrabhimanyu website">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <TextBlock x:Name="AuthorLinkText"
+                                               Text="mrabhimanyu"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               VerticalAlignment="Center"/>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="AuthorLinkText" Property="TextDecorations" Value="Underline"/>
+                                            <Setter TargetName="AuthorLinkText" Property="Foreground" Value="#00B4FF"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
                 <Button Grid.Column="2" Style="{StaticResource MusicIconButtonStyle}" Width="28" Height="28" FontSize="11"
                         Content="&#xE892;" Command="{Binding ToggleSidebarCommand}" VerticalAlignment="Center"
                         ToolTip="Collapse the sidebar to icons" AutomationProperties.Name="Collapse the sidebar"
@@ -139,6 +182,14 @@
                     <Border Style="{StaticResource SidebarRailDividerStyle}"/>
 
                     <StackPanel x:Name="ConnectionItems" Visibility="{Binding ShowConnectionItems, Converter={StaticResource BoolToVis}}">
+                        <!-- Friends -->
+                        <Button Style="{Binding FriendsActiveStyle}" Command="{Binding NavigateCommand}" CommandParameter="Friends" ToolTip="Friends: squads, text &amp; voice channels, and unrestricted screen share" AutomationProperties.Name="Friends">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="18" TextAlignment="Center" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Friends" Style="{StaticResource SidebarLabelStyle}"/>
+                            </StackPanel>
+                        </Button>
+
                         <!-- Phone Control -->
                         <Button Style="{Binding PhoneHubActiveStyle}" Command="{Binding NavigateCommand}" CommandParameter="PhoneHub" ToolTip="Phone Control: mirror and control your phone" AutomationProperties.Name="Phone Control">
                             <StackPanel Orientation="Horizontal">
@@ -244,6 +295,74 @@
             <StackPanel Grid.Row="2" Margin="0,0,0,10" WindowChrome.IsHitTestVisibleInChrome="True">
                 <!-- Divider -->
                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="20,0,20,6" Opacity="0.4"/>
+
+                <!-- Compact Version & Updates Pill -->
+                <Button Command="{Binding AboutVm.QuickUpdateActionCommand}"
+                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVis}}"
+                        Margin="14,0,14,6" Cursor="Hand"
+                        ToolTip="Check for or apply AxePower updates"
+                        AutomationProperties.Name="Version and updates">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="PillBorder"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding AboutVm.CompactVersionText}"
+                                               FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                 Fill="{DynamicResource AccentBrush}">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding AboutVm.IsUpdateAvailable}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding AboutVm.CompactUpdateActionText}"
+                                                   FontSize="12" FontWeight="Medium"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding AboutVm.IsUpdateAvailable}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding AboutVm.IsUpdateDownloaded}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="PillBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
 
                 <!-- Trust & Permissions (Prompt 25): permissions, listeners, data and connections in one place -->
                 <Button Style="{Binding TrustActiveStyle}" Command="{Binding NavigateCommand}" CommandParameter="Trust"

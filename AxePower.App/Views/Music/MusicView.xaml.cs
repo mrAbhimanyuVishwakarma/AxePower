@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -13,8 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AxePower.App.Views.Music;
 
 /// <summary>
-/// View-only wiring: keyboard shortcuts, queue gestures, and file drops. Drops arrive through
-/// <see cref="FileDropHelper"/> (WM_DROPFILES) so they also work while AxePower runs elevated.
+/// View-only wiring: keyboard shortcuts, queue drag/reorder gestures, song row clicks,
+/// and drag-and-drop via <see cref="FileDropHelper"/> (WM_DROPFILES for elevated processes).
 /// </summary>
 public partial class MusicView : UserControl
 {
@@ -22,7 +21,6 @@ public partial class MusicView : UserControl
     private int _dragFrom = -1;
     private Point _dragStart;
     private bool _dragging;
-    private bool _keepRecentSearchesClosed;
 
     public MusicView()
     {
@@ -34,20 +32,9 @@ public partial class MusicView : UserControl
 
     private MusicViewModel? ViewModel => DataContext as MusicViewModel;
 
-    private Window? _hostWindow;
-
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         ViewModel?.Activate();
-
-        // The recent-searches list stays open until something here closes it (see below)
-        _hostWindow = Window.GetWindow(this);
-        if (_hostWindow != null)
-        {
-            _hostWindow.PreviewMouseDown += HostWindow_PreviewMouseDown;
-            _hostWindow.Deactivated += HostWindow_Deactivated;
-            _hostWindow.LocationChanged += HostWindow_Deactivated;
-        }
 
         _drops = (Application.Current as App)?.Services?.GetService<FileDropHelper>();
         if (_drops == null) return;
@@ -58,15 +45,6 @@ public partial class MusicView : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         ViewModel?.Deactivate();
-        CloseRecentSearches();
-
-        if (_hostWindow != null)
-        {
-            _hostWindow.PreviewMouseDown -= HostWindow_PreviewMouseDown;
-            _hostWindow.Deactivated -= HostWindow_Deactivated;
-            _hostWindow.LocationChanged -= HostWindow_Deactivated;
-            _hostWindow = null;
-        }
 
         if (_drops == null) return;
         _drops.FilesDropped -= OnFilesDropped;
@@ -96,8 +74,6 @@ public partial class MusicView : UserControl
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // While a shortcut is being recorded every key belongs to it, including the ones this
-        // page uses for playback, or a shortcut could never be bound to them.
         if (ViewModel?.Shortcuts is { Recording: not null } shortcuts)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -152,13 +128,16 @@ public partial class MusicView : UserControl
         }
     }
 
-    // ── Queue gestures ──────────────────────────────────────────────────────
-
-    private void QueueList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private void SearchSongsBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (ItemAt(e.OriginalSource as DependencyObject) is { } entry)
-            ViewModel?.NowPlaying.JumpCommand.Execute(entry);
+        if (e.Key == Key.Escape && ViewModel is { HasLocalSearchText: true } vm)
+        {
+            vm.ClearLocalSearchCommand.Execute(null);
+            e.Handled = true;
+        }
     }
+
+    // ── Local Songs & Last Played row gestures ──────────────────────────────
 
     private void SongsList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -169,7 +148,6 @@ public partial class MusicView : UserControl
         }
     }
 
-    /// <summary>Enter plays the focused song, as a click does (Prompt 28: no mouse needed).</summary>
     private void SongsList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && SongItemAt(Keyboard.FocusedElement as DependencyObject) is { } song)
@@ -179,106 +157,31 @@ public partial class MusicView : UserControl
         }
     }
 
-    // ── Recent searches dropdown ────────────────────────────────────────────
-    //
-    // The popup is StaysOpen="True" and closed here instead of by WPF: a self-closing popup eats
-    // the click that dismisses it, so clicking the search box while the list was open used to
-    // close it rather than keep it. It opens on every click in the box, filters as you type, and
-    // closes on a click elsewhere, Tab away, Esc, choosing a search, or leaving the window.
-
-    private void YouTubeSearchBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    private void RecentPlaysList_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (ViewModel is not { } vm) return;
-        vm.IsSearchBoxFocused = true;
-        if (_keepRecentSearchesClosed)
+        if (SongItemAt(e.OriginalSource as DependencyObject) is { } song)
         {
-            _keepRecentSearchesClosed = false;
-            return;
-        }
-        vm.ShowRecentSearches();
-    }
-
-    private void YouTubeSearchBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (ViewModel is not { } vm) return;
-        vm.IsSearchBoxFocused = false;
-
-        // Moving into the list (Down arrow) keeps it open; going anywhere else closes it
-        if (e.NewFocus is DependencyObject target && IsInsideRecentSearches(target)) return;
-        vm.IsRecentSearchesOpen = false;
-    }
-
-    /// <summary>Every click in the box shows the full history, whether or not it had the cursor.</summary>
-    private void YouTubeSearchBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
-        ViewModel?.ShowRecentSearches();
-
-    private void YouTubeSearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        var vm = ViewModel;
-        if (vm == null) return;
-
-        if (e.Key == Key.Escape && vm.IsRecentSearchesOpen)
-        {
-            vm.IsRecentSearchesOpen = false;
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter)
-        {
-            vm.IsRecentSearchesOpen = false;
-        }
-        else if (e.Key == Key.Down && vm.HasRecentSearches)
-        {
-            // Keep whatever filter the typing applied; only open it if it was shut
-            if (!vm.IsRecentSearchesOpen) vm.ShowRecentSearches();
-            // The popup's rows exist only once it has opened and laid out
-            Dispatcher.BeginInvoke(() =>
-                RecentSearchesList.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)),
-                System.Windows.Threading.DispatcherPriority.Loaded);
+            ViewModel?.PlayRecentCommand.Execute(song);
             e.Handled = true;
         }
     }
 
-    /// <summary>Esc inside the list closes it and puts the cursor back in the search box.</summary>
-    private void RecentSearchesPopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void RecentPlaysList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || ViewModel == null) return;
-        ViewModel.IsRecentSearchesOpen = false;
-        _keepRecentSearchesClosed = true;
-        YouTubeSearchBox.Focus();
-        e.Handled = true;
+        if (e.Key == Key.Enter && SongItemAt(Keyboard.FocusedElement as DependencyObject) is { } song)
+        {
+            ViewModel?.PlayRecentCommand.Execute(song);
+            e.Handled = true;
+        }
     }
 
-    /// <summary>A click anywhere but the search box or the list closes the list.</summary>
-    private void HostWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    // ── Up Next queue gestures ──────────────────────────────────────────────
+
+    private void QueueList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (ViewModel is not { IsRecentSearchesOpen: true }) return;
-        if (e.OriginalSource is DependencyObject source && (IsInside(source, YouTubeSearchBox) || IsInsideRecentSearches(source))) return;
-        CloseRecentSearches();
+        if (ItemAt(e.OriginalSource as DependencyObject) is { } entry)
+            ViewModel?.NowPlaying.JumpCommand.Execute(entry);
     }
-
-    /// <summary>A StaysOpen popup would otherwise sit over other apps, or stay put while the window moves.</summary>
-    private void HostWindow_Deactivated(object? sender, EventArgs e) => CloseRecentSearches();
-
-    private void CloseRecentSearches()
-    {
-        if (ViewModel is { IsRecentSearchesOpen: true } vm) vm.IsRecentSearchesOpen = false;
-    }
-
-    private bool IsInsideRecentSearches(DependencyObject element) =>
-        RecentSearchesPopup.Child is { } child && IsInside(element, child);
-
-    private static bool IsInside(DependencyObject element, DependencyObject container)
-    {
-        for (var node = element; node != null; node = ParentOf(node))
-            if (ReferenceEquals(node, container)) return true;
-        return false;
-    }
-
-    // Text runs are not visuals, so they only have a logical parent
-    private static DependencyObject? ParentOf(DependencyObject node) =>
-        node is Visual or System.Windows.Media.Media3D.Visual3D
-            ? VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node)
-            : LogicalTreeHelper.GetParent(node);
 
     private void QueueList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -309,7 +212,6 @@ public partial class MusicView : UserControl
         }
     }
 
-    /// <summary>The queue list is rebuilt after an edit; keep keyboard focus on the moved row.</summary>
     private void RestoreSelection(int index)
     {
         Dispatcher.BeginInvoke(() =>
@@ -321,7 +223,6 @@ public partial class MusicView : UserControl
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    // Drag to reorder, done with mouse capture rather than OLE drag-and-drop
     private void QueueList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragFrom = ItemAt(e.OriginalSource as DependencyObject)?.Index ?? -1;
@@ -334,7 +235,7 @@ public partial class MusicView : UserControl
         if (_dragFrom < 0 || e.LeftButton != MouseButtonState.Pressed) return;
 
         var delta = e.GetPosition(QueueList) - _dragStart;
-        if (!_dragging && (Math.Abs(delta.Y) > SystemParameters.MinimumVerticalDragDistance))
+        if (!_dragging && Math.Abs(delta.Y) > SystemParameters.MinimumVerticalDragDistance)
         {
             _dragging = true;
             QueueList.CaptureMouse();
@@ -342,7 +243,7 @@ public partial class MusicView : UserControl
         }
     }
 
-    private void QueueList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void QueueList_PreviewMouseLeftButtonUp(object sender, MouseEventArgs e)
     {
         if (_dragging)
         {

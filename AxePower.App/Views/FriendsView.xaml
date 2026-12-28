@@ -1,0 +1,1099 @@
+<UserControl x:Class="AxePower.App.Views.FriendsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="clr-namespace:AxePower.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:FriendsViewModel, IsDesignTimeCreatable=False}"
+             Background="Transparent"
+             AutomationProperties.Name="Friends">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Fluxer-style Channel Row Button -->
+        <Style x:Key="ChannelRowButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RowBorder" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean Pill Input Box -->
+        <Style x:Key="FriendsTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource CardBackgroundBrush}"
+            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Margin="12,8,16,12"
+            ClipToBounds="True">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <!-- 0. Far-left Guild / Space rail -->
+                <ColumnDefinition Width="68"/>
+                <!-- 1. Channel / Friends list column -->
+                <ColumnDefinition Width="252" MinWidth="210"/>
+                <!-- 2. Main Chat / Voice / Screen-Share stage -->
+                <ColumnDefinition Width="*"/>
+                <!-- 3. Optional Right Members panel -->
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ================================================================ -->
+            <!-- COLUMN 0: FAR-LEFT GUILD / SPACE RAIL                            -->
+            <!-- ================================================================ -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel Margin="0,12">
+                    <!-- Bottom Create/Join & Help -->
+                    <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ToggleCreateGuildCommand}"
+                                Width="44" Height="44" Padding="0" Margin="0,0,0,8"
+                                ToolTip="Create or Join Squad" AutomationProperties.Name="Create or Join Squad">
+                            <TextBlock Text="+" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ToggleHelpCommand}"
+                                Width="44" Height="44" Padding="0"
+                                ToolTip="How to Use Friends" AutomationProperties.Name="How to Use Friends">
+                            <TextBlock Text="?" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Top Home, Favorites & Guilds -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel HorizontalAlignment="Center">
+                            <!-- Home / Direct Messages & Friends -->
+                            <Grid Margin="0,0,0,8">
+                                <Border Width="4" Height="24" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" Margin="-12,0,0,0"
+                                        Visibility="{Binding IsHomeSelected, Converter={StaticResource BoolToVis}}"/>
+                                <Button Command="{Binding SelectHomeCommand}"
+                                        Width="44" Height="44" Padding="0" Cursor="Hand"
+                                        ToolTip="Direct Messages &amp; Friends" AutomationProperties.Name="Direct Messages">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="HomeBorder" CornerRadius="14"
+                                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                                <TextBlock Text="&#xE8BD;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsHomeSelected}" Value="True">
+                                                    <Setter TargetName="HomeBorder" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                    <Setter TargetName="HomeBorder" Property="CornerRadius" Value="12"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="HomeBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+
+                            <!-- Favorites Filter -->
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding ToggleFavoritesFilterCommand}"
+                                    Width="44" Height="44" Padding="0" Margin="0,0,0,10"
+                                    ToolTip="Filter Favorite Squads" AutomationProperties.Name="Favorites">
+                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource WarningBrush}"/>
+                            </Button>
+
+                            <Border Height="1" Width="32" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10"/>
+
+                            <!-- Squads / Servers -->
+                            <ItemsControl ItemsSource="{Binding Guilds}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,8">
+                                            <Border Width="4" Height="24" CornerRadius="2"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    HorizontalAlignment="Left" Margin="-12,0,0,0"
+                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}"/>
+                                            <Button Command="{Binding DataContext.SelectGuildCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding Id}"
+                                                    Width="44" Height="44" Padding="0" Cursor="Hand"
+                                                    ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid>
+                                                            <Border x:Name="GuildBorder" CornerRadius="16"
+                                                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                                                <TextBlock Text="{Binding Initials}" FontSize="13.5" FontWeight="Bold"
+                                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource SuccessBrush}"
+                                                                     Stroke="{DynamicResource SidebarBackgroundBrush}" StrokeThickness="2"
+                                                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+                                                                     Visibility="{Binding HasActiveVoice, Converter={StaticResource BoolToVis}}"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="GuildBorder" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                                <Setter TargetName="GuildBorder" Property="CornerRadius" Value="12"/>
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="GuildBorder" Property="CornerRadius" Value="12"/>
+                                                                <Setter TargetName="GuildBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ================================================================ -->
+            <!-- COLUMN 1: CHANNEL / DM LIST + VOICE BAR + USER DOCK              -->
+            <!-- ================================================================ -->
+            <Border Grid.Column="1"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <!-- Top Server / DM Header (48px) -->
+                    <Border DockPanel.Dock="Top" Height="48" Padding="14,0"
+                            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding SelectedGuildName}"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsSquadMode, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding CopyInviteCodeCommand}"
+                                        Padding="8,4" Height="26" Margin="0,0,4,0"
+                                        ToolTip="Copy Squad Invite Code">
+                                    <TextBlock Text="&#xE71B;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Button>
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding ToggleCreateChannelCommand}"
+                                        Padding="8,4" Height="26"
+                                        ToolTip="Add Text or Voice Channel">
+                                    <TextBlock Text="+" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Bottom User Status & Audio Dock -->
+                    <Border DockPanel.Dock="Bottom"
+                            Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="10,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Background="Transparent" BorderThickness="0" Padding="2" Cursor="Hand"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding CycleSelfStatusCommand}"
+                                    ToolTip="Click to cycle status (Online / Idle / Do Not Disturb / Offline)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="34" Height="34" Margin="0,0,8,0">
+                                        <Ellipse Fill="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Text="{Binding SelfInitials}" FontSize="12" FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Ellipse Width="10" Height="10" Fill="{DynamicResource SuccessBrush}"
+                                                 Stroke="{DynamicResource ElevatedCardBackgroundBrush}" StrokeThickness="2"
+                                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                    </Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SelfDisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="92"/>
+                                        <TextBlock Text="{Binding SelfStatusLabel}" FontSize="11"
+                                                   Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Command="{Binding ToggleMicMuteCommand}"
+                                        Width="28" Height="28" Padding="0" Margin="0,0,4,0" Cursor="Hand"
+                                        ToolTip="Mute / Unmute Microphone" AutomationProperties.Name="Mute microphone">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="BtnBorder" CornerRadius="6" Background="{DynamicResource CardBackgroundBrush}">
+                                                <TextBlock x:Name="Glyph" Text="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsMicMuted}" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource ErrorBrush}"/>
+                                                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Opacity" Value="0.85"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Button Command="{Binding ToggleDeafenCommand}"
+                                        Width="28" Height="28" Padding="0" Margin="0,0,4,0" Cursor="Hand"
+                                        ToolTip="Deafen / Undeafen Audio" AutomationProperties.Name="Deafen">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="BtnBorder" CornerRadius="6" Background="{DynamicResource CardBackgroundBrush}">
+                                                <TextBlock x:Name="Glyph" Text="&#xE7F6;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsDeafened}" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource ErrorBrush}"/>
+                                                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="BtnBorder" Property="Opacity" Value="0.85"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding ToggleVoiceSettingsCommand}"
+                                        Width="28" Height="28" Padding="0"
+                                        ToolTip="Voice &amp; Screen Share Quality" AutomationProperties.Name="Voice settings">
+                                    <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Active Voice Connected Bar (above User Dock) -->
+                    <Border DockPanel.Dock="Bottom"
+                            Visibility="{Binding IsInVoiceChannel, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="10,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Voice Connected" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                                <TextBlock Text="{Binding ActiveVoiceChannelName}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleScreenShareCommand}"
+                                        Width="28" Height="28" Padding="0" Margin="0,0,4,0" ToolTip="Share / Stop Screen">
+                                    <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentBrush}"/>
+                                </Button>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LeaveVoiceCommand}"
+                                        Width="28" Height="28" Padding="0" ToolTip="Disconnect Voice">
+                                    <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ErrorBrush}"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Channel / DM Scrollable List -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,10">
+                        <StackPanel>
+                            <!-- Voice Settings Popover -->
+                            <Border Visibility="{Binding IsVoiceSettingsOpen, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="Stream Quality (Unrestricted)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox ItemsSource="{Binding AvailableResolutions}" SelectedItem="{Binding SelectedResolution}" Margin="0,0,4,0"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableFps}" SelectedItem="{Binding SelectedFps}"/>
+                                    </Grid>
+                                    <ComboBox ItemsSource="{Binding AvailableMonitors}" SelectedItem="{Binding SelectedMonitor}" DisplayMemberPath="Label"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Inline Create/Join Squad Panel -->
+                            <Border Visibility="{Binding IsCreateGuildOpen, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Create or Join Squad" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBox Style="{StaticResource FriendsTextBoxStyle}"
+                                             Text="{Binding NewGuildName, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,6" ToolTip="New Squad name"/>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Create Squad"
+                                            Command="{Binding CreateGuildCommand}" Margin="0,0,0,10" Padding="8,5"/>
+                                    <TextBox Style="{StaticResource FriendsTextBoxStyle}"
+                                             Text="{Binding JoinInviteCode, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,6" ToolTip="Invite code (e.g. AXE-SQUAD)"/>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Join by Code"
+                                            Command="{Binding JoinGuildByInviteCommand}" Padding="8,5"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Inline Create Channel Panel -->
+                            <Border Visibility="{Binding IsCreateChannelOpen, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="New Channel" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBox Style="{StaticResource FriendsTextBoxStyle}"
+                                             Text="{Binding NewChannelName, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,6"/>
+                                    <CheckBox Content="Voice &amp; Screen Share channel"
+                                              IsChecked="{Binding NewChannelIsVoice}"
+                                              Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11.5" Margin="0,0,0,6"/>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}" Content="Create Channel"
+                                            Command="{Binding CreateChannelCommand}" Padding="8,5"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Squad Mode: Members + Text & Voice Channels -->
+                            <StackPanel Visibility="{Binding IsSquadMode, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource ChannelRowButtonStyle}"
+                                        Command="{Binding ToggleMembersPanelCommand}" Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding MemberCountLabel}" FontSize="13"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Text Channels Header -->
+                                <Grid Margin="4,0,4,2">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="2,4"
+                                            Command="{Binding ToggleTextChannelsCommand}" HorizontalContentAlignment="Left" Cursor="Hand">
+                                        <TextBlock Text="TEXT CHANNELS" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="4,0" HorizontalAlignment="Right"
+                                            Command="{Binding ToggleCreateChannelCommand}" Cursor="Hand" ToolTip="Add Channel">
+                                        <TextBlock Text="+" FontSize="14" Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </Button>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding TextChannels}"
+                                              Visibility="{Binding IsTextChannelsExpanded, Converter={StaticResource BoolToVis}}"
+                                              Margin="0,0,0,12">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.SelectChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Cursor="Hand" Margin="0,1">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="ChBorder" CornerRadius="8" Padding="10,7" Background="Transparent">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="#" FontSize="15" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,8,0"/>
+                                                                <TextBlock x:Name="ChName" Text="{Binding Name}" FontSize="13.5"
+                                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="ChBorder" Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}"/>
+                                                                <Setter TargetName="ChName" Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                                <Setter TargetName="ChName" Property="FontWeight" Value="SemiBold"/>
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ChBorder" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Voice Channels Header -->
+                                <Grid Margin="4,0,4,2">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="2,4"
+                                            Command="{Binding ToggleVoiceChannelsCommand}" HorizontalContentAlignment="Left" Cursor="Hand">
+                                        <TextBlock Text="VOICE CHANNELS" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </Button>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding VoiceChannels}"
+                                              Visibility="{Binding IsVoiceChannelsExpanded, Converter={StaticResource BoolToVis}}"
+                                              Margin="0,0,0,12">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.SelectChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Cursor="Hand" Margin="0,1">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="VBorder" CornerRadius="8" Padding="10,7" Background="Transparent">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock x:Name="VName" Text="{Binding Name}" FontSize="13.5"
+                                                                               Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                                <Border Grid.Column="1" Background="{DynamicResource SuccessBrush}" CornerRadius="6"
+                                                                        Padding="6,2" Visibility="{Binding IsVoiceActive, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="LIVE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                                </Border>
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsVoiceActive}" Value="True">
+                                                                <Setter TargetName="VBorder" Property="Background" Value="{DynamicResource ElevatedCardBackgroundBrush}"/>
+                                                                <Setter TargetName="VName" Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                                <Setter TargetName="VName" Property="FontWeight" Value="SemiBold"/>
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="VBorder" Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Home Mode: Friends Shortcut + Direct Messages -->
+                            <StackPanel Visibility="{Binding IsHomeSelected, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource ChannelRowButtonStyle}"
+                                        Command="{Binding SelectHomeCommand}" Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                   Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Friends" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <TextBlock Text="DIRECT MESSAGES" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,6"/>
+
+                                <ItemsControl ItemsSource="{Binding DirectMessages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource ChannelRowButtonStyle}"
+                                                    Command="{Binding DataContext.SelectChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="@" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding Name}" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ================================================================ -->
+            <!-- COLUMN 2: MAIN STAGE (TOP BAR + FRIENDS / VOICE / CHAT)          -->
+            <!-- ================================================================ -->
+            <DockPanel Grid.Column="2" Background="Transparent">
+                <!-- Top Channel Bar (48px) -->
+                <Border DockPanel.Dock="Top" Height="48" Padding="16,0"
+                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ChannelPrefixGlyph}" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelectedChannelName}" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"/>
+                            <Border Width="1" Height="16" Background="{DynamicResource DividerBrush}" Margin="12,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelectedChannelTopic}" FontSize="12.5"
+                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="280"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleChannelMuteCommand}"
+                                    Padding="8,4" Height="28" Margin="0,0,5,0" ToolTip="Mute Channel Notifications">
+                                <TextBlock Text="&#xEA8F;" FontFamily="Segoe MDL2 Assets" FontSize="12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChannelMuted}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding TogglePinnedFilterCommand}"
+                                    Padding="8,4" Height="28" Margin="0,0,5,0" ToolTip="Show Pinned Messages">
+                                <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ShowPinnedOnly}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleChannelFavoriteCommand}"
+                                    Padding="8,4" Height="28" Margin="0,0,5,0" ToolTip="Favorite Channel">
+                                <TextBlock Text="&#xE734;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource WarningBrush}"/>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleMembersPanelCommand}"
+                                    Padding="8,4" Height="28" Margin="0,0,8,0" ToolTip="Toggle Members List">
+                                <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            </Button>
+                            <Grid Width="170" Margin="0,0,6,0">
+                                <TextBox Style="{StaticResource FriendsTextBoxStyle}"
+                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Padding="10,4" FontSize="12"
+                                         ToolTip="Search messages" AutomationProperties.Name="Search messages"/>
+                                <TextBlock Text="Search messages..." FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                                           IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SearchQuery}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ToggleHelpCommand}"
+                                    Padding="8,4" Height="28" ToolTip="How to Use Friends">
+                                <TextBlock Text="?" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- HOME FRIENDS DASHBOARD (When Home is selected and no DM open) -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,20"
+                              Visibility="{Binding IsHomeFriendsDashboard, Converter={StaticResource BoolToVis}}">
+                    <StackPanel MaxWidth="760">
+                        <!-- Tabs -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="All Friends"
+                                    Command="{Binding SetHomeTabCommand}" CommandParameter="All" Margin="0,0,8,0" Padding="14,6"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Online"
+                                    Command="{Binding SetHomeTabCommand}" CommandParameter="Online" Margin="0,0,8,0" Padding="14,6"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Add Friend"
+                                    Command="{Binding SetHomeTabCommand}" CommandParameter="Add" Margin="0,0,8,0" Padding="14,6"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="How It Works"
+                                    Command="{Binding ToggleHelpCommand}" Padding="14,6"/>
+                        </StackPanel>
+
+                        <!-- Add Friend Card -->
+                        <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="ADD FRIEND" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Add a friend by their @username to start a Direct Message."
+                                           FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource FriendsTextBoxStyle}"
+                                             Text="{Binding AddFriendUsername, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,10,0"/>
+                                    <Button Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}"
+                                            Content="Add Friend" Command="{Binding AddFriendCommand}" Padding="16,7"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Empty Friends Onboarding Cards -->
+                        <Border Visibility="{Binding HasNoFriends, Converter={StaticResource BoolToVis}}"
+                                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="24">
+                            <StackPanel>
+                                <TextBlock Text="Welcome to AxePower Friends" FontSize="18" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6"/>
+                                <TextBlock Text="Private squads, text &amp; voice channels, and unrestricted screen sharing (up to 4K 120fps)."
+                                           FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                                <UniformGrid Columns="3">
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,8,0">
+                                        <StackPanel>
+                                            <TextBlock Text="1. Squads" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                            <TextBlock Text="Click + on the left rail to create a Squad or join with an invite code."
+                                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="14" Margin="4,0">
+                                        <StackPanel>
+                                            <TextBlock Text="2. Voice &amp; Chat" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                                            <TextBlock Text="Pick #general to message or click a Voice channel to open the live stage."
+                                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="14" Margin="8,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="3. Screen Share" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                                            <TextBlock Text="Stream any display at 1080p, 1440p, or 4K up to 120fps with zero paywall."
+                                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Friends List -->
+                        <ItemsControl ItemsSource="{Binding FriendsList}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Width="36" Height="36" Margin="0,0,12,0">
+                                                <Ellipse Fill="{DynamicResource AccentBrush}"/>
+                                                <TextBlock Text="{Binding Initials}" FontSize="12.5" FontWeight="Bold"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding ActivityText}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Style="{StaticResource SecondaryButtonStyle}" Content="Message"
+                                                    Command="{Binding DataContext.OpenFriendDmCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Padding="12,6"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- TEXT CHANNEL / DM + VOICE STAGE -->
+                <DockPanel Visibility="{Binding IsTextChannelOrDmView, Converter={StaticResource BoolToVis}}">
+                    <!-- Bottom Message Composer -->
+                    <Border DockPanel.Dock="Bottom" Padding="16,10,16,14">
+                        <StackPanel>
+                            <!-- Quick Emoji Bar -->
+                            <Border Visibility="{Binding IsEmojiPickerOpen, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,0,8"
+                                    HorizontalAlignment="Right">
+                                <ItemsControl ItemsSource="{Binding QuickEmojis}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Background="Transparent" BorderThickness="0" Padding="6,2" Cursor="Hand"
+                                                    Content="{Binding}" FontSize="16"
+                                                    Command="{Binding DataContext.InsertEmojiCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+
+                            <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="10" Padding="8,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding ToggleScreenShareCommand}"
+                                            Padding="10,6" Height="32" Margin="0,0,8,0"
+                                            ToolTip="Share Screen (up to 4K 120fps)">
+                                        <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Button>
+
+                                    <Grid Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBox Background="Transparent" BorderThickness="0"
+                                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                                 CaretBrush="{DynamicResource PrimaryTextBrush}"
+                                                 Text="{Binding MessageDraft, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontSize="13.5" Padding="4,6">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Return" Command="{Binding SendMessageCommand}"/>
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <TextBlock Text="{Binding MessageComposerPlaceholder}" FontSize="13.5"
+                                                   Foreground="{DynamicResource MutedTextBrush}"
+                                                   IsHitTestVisible="False" VerticalAlignment="Center" Margin="6,0,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding MessageDraft}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+
+                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding ToggleEmojiPickerCommand}"
+                                            Padding="10,6" Height="32" Margin="6,0,6,0" ToolTip="Quick Emoji">
+                                        <TextBlock Text="&#xE76E;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource WarningBrush}"/>
+                                    </Button>
+
+                                    <Button Grid.Column="3" Style="{StaticResource SecondaryButtonStyle}"
+                                            Content="Send" Command="{Binding SendMessageCommand}"
+                                            Padding="14,6" Height="32"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Center Content: Voice/Screen-Share Stage + Messages -->
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Voice & Live Screen-Share Stage -->
+                        <Border Grid.Row="0"
+                                Visibility="{Binding IsVoiceStageVisible, Converter={StaticResource BoolToVis}}"
+                                Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Margin="16,12,16,4" Padding="16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Voice &amp; Unrestricted Screen Share" FontSize="14.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                        <TextBlock Text="Pick any display and stream up to 4K @ 120fps with zero paid restrictions."
+                                                   FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ComboBox ItemsSource="{Binding AvailableMonitors}" SelectedItem="{Binding SelectedMonitor}"
+                                                  DisplayMemberPath="Label" Width="150" Margin="0,0,6,0" ToolTip="Display to share"/>
+                                        <ComboBox ItemsSource="{Binding AvailableResolutions}" SelectedItem="{Binding SelectedResolution}"
+                                                  Width="82" Margin="0,0,6,0" ToolTip="Resolution"/>
+                                        <ComboBox ItemsSource="{Binding AvailableFps}" SelectedItem="{Binding SelectedFps}"
+                                                  Width="64" Margin="0,0,8,0" ToolTip="FPS"/>
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding ToggleScreenShareCommand}"
+                                                Content="{Binding ScreenShareButtonText}" Padding="12,5" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding LeaveVoiceCommand}"
+                                                Content="Leave" Padding="10,5"
+                                                Visibility="{Binding IsInVoiceChannel, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Live Screen Preview or Participant Tile -->
+                                <Border Visibility="{Binding IsScreenSharing, Converter={StaticResource BoolToVis}}"
+                                        Background="{DynamicResource SidebarBackgroundBrush}"
+                                        BorderBrush="{DynamicResource AccentBrush}"
+                                        BorderThickness="1" CornerRadius="10" Padding="8" MaxHeight="280">
+                                    <Grid>
+                                        <Image Source="{Binding ScreenPreviewImage}" Stretch="Uniform" MaxHeight="256"/>
+                                        <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6"
+                                                Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="8" Height="8" Fill="{DynamicResource ErrorBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}">
+                                                    <Run Text="LIVE • "/>
+                                                    <Run Text="{Binding SelectedResolution, Mode=OneWay}"/>
+                                                    <Run Text=" "/>
+                                                    <Run Text="{Binding SelectedFps, Mode=OneWay}"/>
+                                                    <Run Text=" FPS"/>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Messages Feed + Welcome Hero -->
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,12">
+                            <StackPanel>
+                                <!-- Channel Welcome Hero -->
+                                <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,0,0,14"
+                                        Visibility="{Binding IsSquadMode, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource AccentBrush}" Margin="0,0,12,0">
+                                                <TextBlock Text="#" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}">
+                                                    <Run Text="Welcome to #"/><Run Text="{Binding SelectedChannelName, Mode=OneWay}"/><Run Text="!"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding SelectedChannelTopic}" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Copy Invite Code"
+                                                    Command="{Binding CopyInviteCodeCommand}" Padding="10,5" Margin="0,0,8,0"/>
+                                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Join Voice &amp; Share Screen"
+                                                    Command="{Binding JoinFirstVoiceChannelCommand}" Padding="10,5" Margin="0,0,8,0"/>
+                                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="+ New Channel"
+                                                    Command="{Binding ToggleCreateChannelCommand}" Padding="10,5"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Messages -->
+                                <ItemsControl ItemsSource="{Binding VisibleMessages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,8" Margin="0,0,0,6" CornerRadius="10"
+                                                    Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="42"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Width="36" Height="36" VerticalAlignment="Top">
+                                                        <Ellipse Fill="{DynamicResource AccentBrush}"/>
+                                                        <TextBlock Text="{Binding AuthorInitials}" FontSize="12.5" FontWeight="Bold"
+                                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding AuthorName}" FontSize="13.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"/>
+                                                            <TextBlock Text="{Binding TimestampUtc, StringFormat={}{0:HH:mm}}" FontSize="11"
+                                                                       Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                                            <Border Background="{DynamicResource WarningBrush}" CornerRadius="4" Padding="5,1" Margin="8,0,0,0"
+                                                                    Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="PINNED" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Content}" FontSize="13.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                                Command="{Binding DataContext.TogglePinMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Padding="6,3" Height="24" Margin="0,0,4,0" ToolTip="Pin / Unpin">
+                                                            <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
+                                                        </Button>
+                                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                                Command="{Binding DataContext.DeleteMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Padding="6,3" Height="24" ToolTip="Delete Message">
+                                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource ErrorBrush}"/>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </DockPanel>
+
+            <!-- ================================================================ -->
+            <!-- COLUMN 3: RIGHT MEMBERS PANEL (GROUPED ONLINE / OFFLINE)         -->
+            <!-- ================================================================ -->
+            <Border Grid.Column="3"
+                    Width="220"
+                    Visibility="{Binding IsMembersPanelVisible, Converter={StaticResource BoolToVis}}"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1,0,0,0"
+                    Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{Binding OnlineHeaderLabel}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding OnlineMembers}" Margin="0,0,0,14">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Grid Width="30" Height="30" Margin="0,0,8,0">
+                                            <Ellipse Fill="{DynamicResource AccentBrush}"/>
+                                            <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Ellipse Width="9" Height="9" Fill="{DynamicResource SuccessBrush}"
+                                                     Stroke="{DynamicResource SidebarBackgroundBrush}" StrokeThickness="1.5"
+                                                     HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                        </Grid>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                            <TextBlock Text="{Binding RoleLabel}" FontSize="11"
+                                                       Foreground="{DynamicResource MutedTextBrush}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding OfflineHeaderLabel}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding OfflineMembers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Opacity="0.6">
+                                        <Grid Width="30" Height="30" Margin="0,0,8,0">
+                                            <Ellipse Fill="{DynamicResource ElevatedCardBackgroundBrush}"/>
+                                            <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="13" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedTextBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- ================================================================ -->
+            <!-- HOW TO USE FRIENDS GUIDE OVERLAY                                 -->
+            <!-- ================================================================ -->
+            <Border Grid.Column="0" Grid.ColumnSpan="4"
+                    Visibility="{Binding IsHelpOpen, Converter={StaticResource BoolToVis}}"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    Opacity="0.97" Padding="32">
+                <Border Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1" CornerRadius="14" Padding="24"
+                        MaxWidth="560" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <TextBlock Text="How to Use AxePower Friends" FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <Button Style="{StaticResource SecondaryButtonStyle}" Content="Close"
+                                    Command="{Binding ToggleHelpCommand}" HorizontalAlignment="Right" Padding="10,4"/>
+                        </Grid>
+                        <TextBlock Text="1. Create or Join a Squad — Click + on the far-left rail to create a Squad or enter an invite code (e.g. AXE-SQUAD)."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="2. Text &amp; Voice Channels — Use #general to chat, pin important messages, or click a Voice channel to enter the stage."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="3. Unrestricted Screen Share — Pick any monitor, resolution (up to 4K), and FPS (up to 120) with zero paid limits."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="4. Direct Messages — Click the top-left Home icon to add friends by @username and open direct chats."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

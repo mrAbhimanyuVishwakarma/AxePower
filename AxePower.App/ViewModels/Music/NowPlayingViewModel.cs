@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using AxePower.App.Services;
 using AxePower.Core.Models.Music;
 using AxePower.Core.Services;
@@ -39,9 +41,13 @@ public partial class NowPlayingViewModel : ObservableObject
     private IReadOnlyList<QueueItem>? _shownQueue;
     private Guid? _coverKey;
     private CancellationTokenSource? _coverCts;
+    private CancellationTokenSource? _queueThumbsCts;
+    private readonly ConcurrentDictionary<string, ImageSource> _thumbnailCache = new(StringComparer.OrdinalIgnoreCase);
     private bool _isDraggingSeek;
     private double _dragSeekSeconds;
     private bool _applying;
+    private DispatcherTimer? _echoPositionTimer;
+    private string? _lastEchoTrackKey;
 
     /// <summary>
     /// <paramref name="discovery"/> is optional so the view model can be built in tests and at
@@ -106,7 +112,9 @@ public partial class NowPlayingViewModel : ObservableObject
 
     // ── Track ───────────────────────────────────────────────────────────────
 
-    [ObservableProperty] private bool _isExternalEchoActive;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShuffle), nameof(CanRepeat), nameof(VolumeMaximum))]
+    private bool _isExternalEchoActive;
     [ObservableProperty] private bool _hasCurrent;
     [ObservableProperty] private string _title = "Nothing playing";
     [ObservableProperty] private string _artist = "Pick a song, or drop files on the Music page";
@@ -115,9 +123,61 @@ public partial class NowPlayingViewModel : ObservableObject
     [ObservableProperty] private string? _coverPath;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string _upNext = string.Empty;
+    [ObservableProperty] private string _formatBadgeText = "LOCAL AUDIO";
+    [ObservableProperty] private string _outputDeviceLabel = "Default Output";
+
+    private const double HeroCoverMaxWidth = 500;
+    private const double HeroCoverMaxHeight = 310;
+    private const double HeroCoverFallbackSize = 260;
+    private const double AmbientCoverMaxWidth = 440;
+    private const double AmbientCoverMaxHeight = 360;
+    private const double AmbientCoverFallbackSize = 340;
 
     public bool HasCover => Cover != null;
-    partial void OnCoverChanged(ImageSource? value) => OnPropertyChanged(nameof(HasCover));
+    public double HeroCoverWidth { get; private set; } = HeroCoverFallbackSize;
+    public double HeroCoverHeight { get; private set; } = HeroCoverFallbackSize;
+    public System.Windows.Rect HeroCoverClipRect { get; private set; } = new(0, 0, HeroCoverFallbackSize, HeroCoverFallbackSize);
+    public double AmbientCoverWidth { get; private set; } = AmbientCoverFallbackSize;
+    public double AmbientCoverHeight { get; private set; } = AmbientCoverFallbackSize;
+    public System.Windows.Rect AmbientCoverClipRect { get; private set; } = new(0, 0, AmbientCoverFallbackSize, AmbientCoverFallbackSize);
+
+    partial void OnCoverChanged(ImageSource? value)
+    {
+        double pxW = value is BitmapSource bmp ? bmp.PixelWidth : 0;
+        double pxH = value is BitmapSource bmp2 ? bmp2.PixelHeight : 0;
+
+        var (heroW, heroH) = ComputeAdaptedFrameSize(pxW, pxH, HeroCoverMaxWidth, HeroCoverMaxHeight, HeroCoverFallbackSize);
+        HeroCoverWidth = heroW;
+        HeroCoverHeight = heroH;
+        HeroCoverClipRect = new System.Windows.Rect(0, 0, heroW, heroH);
+
+        var (ambW, ambH) = ComputeAdaptedFrameSize(pxW, pxH, AmbientCoverMaxWidth, AmbientCoverMaxHeight, AmbientCoverFallbackSize);
+        AmbientCoverWidth = ambW;
+        AmbientCoverHeight = ambH;
+        AmbientCoverClipRect = new System.Windows.Rect(0, 0, ambW, ambH);
+
+        OnPropertyChanged(nameof(HasCover));
+        OnPropertyChanged(nameof(HeroCoverWidth));
+        OnPropertyChanged(nameof(HeroCoverHeight));
+        OnPropertyChanged(nameof(HeroCoverClipRect));
+        OnPropertyChanged(nameof(AmbientCoverWidth));
+        OnPropertyChanged(nameof(AmbientCoverHeight));
+        OnPropertyChanged(nameof(AmbientCoverClipRect));
+    }
+
+    internal static (double Width, double Height) ComputeAdaptedFrameSize(
+        double sourceWidth,
+        double sourceHeight,
+        double maxWidth,
+        double maxHeight,
+        double fallbackSize)
+    {
+        if (sourceWidth <= 0 || sourceHeight <= 0)
+            return (fallbackSize, fallbackSize);
+
+        double scale = Math.Min(maxWidth / sourceWidth, maxHeight / sourceHeight);
+        return (Math.Round(sourceWidth * scale), Math.Round(sourceHeight * scale));
+    }
 
     public string ArtistAndAlbum => string.IsNullOrEmpty(Album) ? Artist : $"{Artist} — {Album}";
     partial void OnArtistChanged(string value) => OnPropertyChanged(nameof(ArtistAndAlbum));
@@ -141,10 +201,15 @@ public partial class NowPlayingViewModel : ObservableObject
 
     public string ShuffleLabel => IsShuffle ? "Shuffle: On" : "Shuffle: Off";
 
+    public bool CanShuffle => !IsExternalEchoActive || (_echoMusic?.CurrentSession.CanShuffle ?? false);
+    public bool CanRepeat => !IsExternalEchoActive || (_echoMusic?.CurrentSession.CanRepeat ?? false);
+
     // A user click on the shuffle toggle; state coming from the player is not echoed back
     partial void OnIsShuffleChanged(bool value)
     {
-        if (!_applying) _player.SetShuffle(value);
+        if (_applying) return;
+        if (IsExternalEchoActive && _echoMusic != null) _ = _echoMusic.SetShuffleAsync(value);
+        else _player.SetShuffle(value);
     }
 
     [ObservableProperty]
@@ -221,7 +286,7 @@ public partial class NowPlayingViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(VolumeMaximum))]
     private bool _allowBoost;
 
-    public double VolumeMaximum => AllowBoost ? 200 : 100;
+    public double VolumeMaximum => !IsExternalEchoActive && AllowBoost ? 200 : 100;
 
     private double _volumePercent = 100;
 
@@ -235,7 +300,15 @@ public partial class NowPlayingViewModel : ObservableObject
             _volumePercent = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(VolumeLabel));
-            _player.SetVolume(value / 100.0);
+            if (IsExternalEchoActive && _echoMusic != null)
+            {
+                _echoMusic.SetVolume((float)Math.Clamp(value / 100.0, 0.0, 1.0));
+                if (value > 0 && IsMuted) IsMuted = false;
+            }
+            else
+            {
+                _player.SetVolume(value / 100.0);
+            }
         }
     }
 
@@ -251,6 +324,12 @@ public partial class NowPlayingViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<QueueEntryViewModel> _queue = Array.Empty<QueueEntryViewModel>();
     [ObservableProperty] private bool _hasQueue;
     [ObservableProperty] private string _queueSummary = "Queue is empty";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpNextCountText))]
+    private int _remainingQueueCount;
+
+    public string UpNextCountText => $"{RemainingQueueCount} up next";
 
     // ── Header player ───────────────────────────────────────────────────────
 
@@ -322,18 +401,53 @@ public partial class NowPlayingViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleShuffle() => _player.SetShuffle(!_state.Shuffle);
-
-    [RelayCommand]
-    private void CycleRepeat() => _player.SetRepeat(_state.Repeat switch
+    private void ToggleShuffle()
     {
-        RepeatMode.Off => RepeatMode.All,
-        RepeatMode.All => RepeatMode.One,
-        _ => RepeatMode.Off
-    });
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            if (CanShuffle) IsShuffle = !IsShuffle;
+            return;
+        }
+        _player.SetShuffle(!_state.Shuffle);
+    }
 
     [RelayCommand]
-    private void ToggleMute() => _player.ToggleMute();
+    private void CycleRepeat()
+    {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            if (!CanRepeat) return;
+            var next = Repeat switch
+            {
+                RepeatMode.Off => RepeatMode.All,
+                RepeatMode.All => RepeatMode.One,
+                _ => RepeatMode.Off
+            };
+            Repeat = next;
+            _ = _echoMusic.SetRepeatAsync(next);
+            return;
+        }
+
+        _player.SetRepeat(_state.Repeat switch
+        {
+            RepeatMode.Off => RepeatMode.All,
+            RepeatMode.All => RepeatMode.One,
+            _ => RepeatMode.Off
+        });
+    }
+
+    [RelayCommand]
+    private void ToggleMute()
+    {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            bool next = !IsMuted;
+            if (_echoMusic.SetMute(next))
+                IsMuted = next;
+            return;
+        }
+        _player.ToggleMute();
+    }
 
     [RelayCommand]
     private void ChangeVolume(string? step)
@@ -346,17 +460,36 @@ public partial class NowPlayingViewModel : ObservableObject
     private void ToggleHeaderPlayer() => IsHeaderPlayerOpen = !IsHeaderPlayerOpen;
 
     [RelayCommand]
-    private void OpenMusicPage() => NavigateToMusic?.Invoke();
+    private void OpenMusicPage()
+    {
+        if (IsExternalEchoActive && _echoMusic != null)
+        {
+            _echoMusic.OpenOrDownload();
+            return;
+        }
+        NavigateToMusic?.Invoke();
+    }
+
+    internal bool HasUserModifiedQueue { get; private set; }
 
     [RelayCommand]
-    private Task OpenFiles() => PickFilesAsync(append: false);
+    private Task OpenFiles()
+    {
+        HasUserModifiedQueue = true;
+        return PickFilesAsync(append: false);
+    }
 
     [RelayCommand]
-    private Task AddFiles() => PickFilesAsync(append: true);
+    private Task AddFiles()
+    {
+        HasUserModifiedQueue = true;
+        return PickFilesAsync(append: true);
+    }
 
     [RelayCommand]
     private Task OpenFolder()
     {
+        HasUserModifiedQueue = true;
         var dialog = new OpenFolderDialog { Title = "Choose a music folder", Multiselect = true };
         string music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
         if (Directory.Exists(music)) dialog.InitialDirectory = music;
@@ -444,10 +577,15 @@ public partial class NowPlayingViewModel : ObservableObject
 
     public Task OpenPathsAsync(IEnumerable<string> paths)
     {
+        HasUserModifiedQueue = true;
         return _player.OpenPathsAsync(paths);
     }
 
-    public Task AddPathsAsync(IEnumerable<string> paths) => _player.AddPathsAsync(paths);
+    public Task AddPathsAsync(IEnumerable<string> paths)
+    {
+        HasUserModifiedQueue = true;
+        return _player.AddPathsAsync(paths);
+    }
 
     /// <summary>
     /// Plays tracks that did not come from a file picker — search results and imported
@@ -455,12 +593,47 @@ public partial class NowPlayingViewModel : ObservableObject
     /// </summary>
     public Task OpenTracksAsync(IReadOnlyList<Track> tracks, int startIndex = 0)
     {
+        HasUserModifiedQueue = true;
         return tracks.Count == 0 ? Task.CompletedTask : _player.OpenAsync(tracks, startIndex);
     }
 
-    public void QueueTracks(IEnumerable<Track> tracks) => _player.AddToQueue(tracks);
+    public void QueueTracks(IEnumerable<Track> tracks)
+    {
+        HasUserModifiedQueue = true;
+        _player.AddToQueue(tracks);
+    }
+
+    public void RemoveQueuedIndicesDescending(IEnumerable<int> indices)
+    {
+        foreach (int index in indices.Distinct().OrderByDescending(i => i))
+        {
+            if (index >= 0 && index < _state.Queue.Count)
+                _player.Remove(index);
+        }
+    }
 
     // ── State → view ────────────────────────────────────────────────────────
+
+    public void SwitchToLocalMode()
+    {
+        if (_echoMusic?.CurrentSession.IsPlaying == true)
+            _ = _echoMusic.PauseAsync();
+
+        IsExternalEchoActive = false;
+        _coverKey = null;
+        _applying = true;
+        try
+        {
+            ApplyCore(_player.State, ignoreExternalEcho: true);
+        }
+        finally
+        {
+            _applying = false;
+        }
+
+        if (!_player.State.Playing && _player.State.Current != null)
+            _ = _player.PlayAsync();
+    }
 
     private void Apply(PlayerState state)
     {
@@ -475,14 +648,26 @@ public partial class NowPlayingViewModel : ObservableObject
         }
     }
 
-    private void ApplyCore(PlayerState state)
+    private void ApplyCore(PlayerState state, bool ignoreExternalEcho = false)
     {
         _state = state;
         var current = state.Current;
 
-        if (state.Playing || (current != null && !(_echoMusic?.CurrentSession.IsPlaying ?? false)))
+        if (state.Playing)
+        {
             IsExternalEchoActive = false;
-        else if (_echoMusic?.CurrentSession.IsActive == true)
+            if (_echoMusic?.CurrentSession.IsPlaying == true)
+                _ = _echoMusic.PauseAsync();
+        }
+        else if (ignoreExternalEcho)
+        {
+            IsExternalEchoActive = false;
+        }
+        else if (_echoMusic?.CurrentSession.IsActive != true && current != null)
+        {
+            IsExternalEchoActive = false;
+        }
+        else if (_echoMusic?.CurrentSession.IsActive == true && (IsExternalEchoActive || _echoMusic.CurrentSession.IsPlaying || current == null))
         {
             ApplyEchoSession(_echoMusic.CurrentSession);
             UpdateQueue(state);
@@ -513,13 +698,20 @@ public partial class NowPlayingViewModel : ObservableObject
             Title = current.Track.Title;
             Artist = string.Join(", ", current.Track.Artists);
             Album = current.Track.Album ?? string.Empty;
+            var fmt = current.Track.Format;
+            FormatBadgeText = !string.IsNullOrWhiteSpace(fmt.Codec)
+                ? (fmt.SampleRate > 0 ? $"{fmt.Codec} · {fmt.SampleRate / 1000.0:0.#} kHz" : fmt.Codec)
+                : "LOCAL AUDIO";
         }
         else
         {
             Title = "Nothing playing";
             Artist = "Pick a song, or drop files on the Music page";
             Album = string.Empty;
+            FormatBadgeText = "LOCAL AUDIO";
         }
+
+        OutputDeviceLabel = string.IsNullOrWhiteSpace(state.Output?.DeviceName) ? "Default Output" : state.Output.DeviceName;
 
         DurationSeconds = Math.Max(0, state.Duration.TotalSeconds);
         ApplyPosition(state.Position);
@@ -529,9 +721,18 @@ public partial class NowPlayingViewModel : ObservableObject
 
     private void ApplyEchoSession(ExternalMediaSessionSnapshot session)
     {
-        if (_state.Playing) return;
+        if (session.IsActive && session.IsPlaying && _state.Playing)
+        {
+            _ = _player.PauseAsync();
+        }
+        else if (_state.Playing)
+        {
+            return;
+        }
         if (!session.IsActive)
         {
+            _lastEchoTrackKey = null;
+            StopEchoPositionTimer();
             if (IsExternalEchoActive)
             {
                 IsExternalEchoActive = false;
@@ -548,18 +749,74 @@ public partial class NowPlayingViewModel : ObservableObject
             IsPlaying = session.IsPlaying;
             CanNext = session.CanNext;
             CanPrevious = session.CanPrevious;
+            IsShuffle = session.IsShuffle;
+            Repeat = session.Repeat;
+            OnPropertyChanged(nameof(CanShuffle));
+            OnPropertyChanged(nameof(CanRepeat));
+            string trackKey = $"{session.Title}|{session.Artist}|{session.Duration.TotalSeconds:0.#}";
+            bool isSameTrack = string.Equals(_lastEchoTrackKey, trackKey, StringComparison.Ordinal);
+            _lastEchoTrackKey = trackKey;
+
             Title = session.Title;
             Artist = string.IsNullOrWhiteSpace(session.Artist) ? "Echo Music" : session.Artist;
             Album = session.Album;
+            FormatBadgeText = "ECHO MUSIC DESKTOP";
+            OutputDeviceLabel = "Default Output";
             ErrorMessage = null;
             DurationSeconds = Math.Max(0, session.Duration.TotalSeconds);
-            ApplyPosition(session.Position);
+            if (!isSameTrack || session.Position > TimeSpan.Zero)
+                ApplyPosition(session.Position);
+            _coverCts?.Cancel();
+            _coverKey = null;
+            CoverPath = null;
             Cover = DecodeThumbnail(session.ThumbnailBytes);
+
+            if (_echoMusic != null && _echoMusic.TryGetVolume(out float echoVol, out bool echoMuted))
+            {
+                IsMuted = echoMuted;
+                double pct = Math.Round(Math.Clamp(echoVol, 0f, 1f) * 100.0);
+                if (Math.Abs(_volumePercent - pct) > 0.01)
+                {
+                    _volumePercent = pct;
+                    OnPropertyChanged(nameof(VolumePercent));
+                    OnPropertyChanged(nameof(VolumeLabel));
+                    OnPropertyChanged(nameof(VolumeGlyph));
+                }
+            }
+
+            UpdateEchoPositionTimer(session.IsPlaying && DurationSeconds > 0);
         }
         finally
         {
             _applying = false;
         }
+    }
+
+    private void UpdateEchoPositionTimer(bool shouldRun)
+    {
+        if (!shouldRun)
+        {
+            StopEchoPositionTimer();
+            return;
+        }
+        if (_echoPositionTimer == null)
+        {
+            _echoPositionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _echoPositionTimer.Tick += (_, _) =>
+            {
+                if (!IsExternalEchoActive || !IsPlaying || _isDraggingSeek || DurationSeconds <= 0) return;
+                if (_positionSeconds < DurationSeconds)
+                    ApplyPosition(TimeSpan.FromSeconds(Math.Min(DurationSeconds, _positionSeconds + 1)));
+            };
+        }
+        if (!_echoPositionTimer.IsEnabled)
+            _echoPositionTimer.Start();
+    }
+
+    private void StopEchoPositionTimer()
+    {
+        if (_echoPositionTimer != null && _echoPositionTimer.IsEnabled)
+            _echoPositionTimer.Stop();
     }
 
     private static ImageSource? DecodeThumbnail(byte[]? bytes)
@@ -595,14 +852,33 @@ public partial class NowPlayingViewModel : ObservableObject
     {
         if (!ReferenceEquals(_shownQueue, state.Queue))
         {
+            var previousThumbs = Queue
+                .Where(q => q.CoverImage != null)
+                .ToDictionary(q => q.Key, q => q.CoverImage!);
+
             _shownQueue = state.Queue;
             // Replaced wholesale: one notification for the list, not one per row
-            Queue = state.Queue.Select((item, i) => new QueueEntryViewModel(item, i)).ToArray();
+            var rebuilt = state.Queue.Select((item, i) =>
+            {
+                var vm = new QueueEntryViewModel(item, i);
+                if (previousThumbs.TryGetValue(item.Key, out var cachedThumb))
+                    vm.CoverImage = cachedThumb;
+                else if (!string.IsNullOrWhiteSpace(item.Track.Path) && _thumbnailCache.TryGetValue(item.Track.Path, out var pathThumb))
+                    vm.CoverImage = pathThumb;
+                return vm;
+            }).ToArray();
+
+            Queue = rebuilt;
+            LoadQueueThumbnails(rebuilt);
         }
 
         foreach (var entry in Queue) entry.IsCurrent = entry.Index == state.Index;
 
         HasQueue = state.Queue.Count > 0;
+        RemainingQueueCount = state.Queue.Count == 0
+            ? 0
+            : (state.Index >= 0 ? Math.Max(0, state.Queue.Count - state.Index - 1) : state.Queue.Count);
+
         QueueSummary = state.Queue.Count switch
         {
             0 => "Queue is empty",
@@ -614,16 +890,65 @@ public partial class NowPlayingViewModel : ObservableObject
         UpNext = next == null ? string.Empty : $"Up next: {next.Track.Title} – {string.Join(", ", next.Track.Artists)}";
     }
 
+    private void LoadQueueThumbnails(IReadOnlyList<QueueEntryViewModel> entries)
+    {
+        _queueThumbsCts?.Cancel();
+        _queueThumbsCts?.Dispose();
+        _queueThumbsCts = null;
+
+        var pending = entries.Where(e => e.CoverImage == null).ToList();
+        if (pending.Count == 0) return;
+
+        var cts = _queueThumbsCts = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            using var throttle = new SemaphoreSlim(2, 2);
+            var tasks = pending.Select(async entry =>
+            {
+                if (cts.IsCancellationRequested) return;
+                await throttle.WaitAsync(cts.Token);
+                try
+                {
+                    if (cts.IsCancellationRequested) return;
+                    var img = await ResolveRowThumbnailAsync(entry.Item.Track, cts.Token);
+                    if (img != null && !cts.IsCancellationRequested)
+                        _dispatcher.Post(() => { if (!cts.IsCancellationRequested) entry.CoverImage = img; });
+                }
+                catch (OperationCanceledException) { /* Thumbnail load canceled by newer queue update. */ }
+                finally { throttle.Release(); }
+            });
+            await Task.WhenAll(tasks);
+        }, cts.Token);
+    }
+
+    public async Task<ImageSource?> ResolveRowThumbnailAsync(Track track, CancellationToken ct)
+    {
+        string cacheKey = !string.IsNullOrWhiteSpace(track.Path) ? track.Path : (track.Source?.Id ?? string.Empty);
+        if (cacheKey.Length > 0 && _thumbnailCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        string? file = await _covers.GetCoverFileAsync(track, 128, ct);
+        if (file == null || ct.IsCancellationRequested) return null;
+
+        var img = LoadFrozen(file, 128);
+        if (img != null && cacheKey.Length > 0)
+        {
+            if (_thumbnailCache.Count >= 500) _thumbnailCache.Clear();
+            _thumbnailCache[cacheKey] = img;
+        }
+        return img;
+    }
+
     private void UpdateCover(QueueItem? current)
     {
         if (current?.Key == _coverKey) return;
         _coverKey = current?.Key;
 
         _coverCts?.Cancel();
+        Cover = null;
+        CoverPath = null;
         if (current == null)
         {
-            Cover = null;
-            CoverPath = null;
             return;
         }
 
@@ -631,8 +956,8 @@ public partial class NowPlayingViewModel : ObservableObject
         var track = current.Track;
         _ = Task.Run(async () =>
         {
-            string? path = await _covers.GetCoverFileAsync(track, 256, cts.Token);
-            ImageSource? image = path == null ? null : LoadFrozen(path, 256);
+            string? path = await _covers.GetOriginalCoverFileAsync(track, cts.Token);
+            ImageSource? image = path == null ? null : LoadFrozen(path, 0);
             _dispatcher.Post(() =>
             {
                 if (!cts.IsCancellationRequested)
@@ -644,14 +969,15 @@ public partial class NowPlayingViewModel : ObservableObject
         }, cts.Token);
     }
 
-    private static ImageSource? LoadFrozen(string path, int size)
+    private static ImageSource? LoadFrozen(string path, int decodePixelWidth)
     {
         try
         {
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = size;
+            if (decodePixelWidth > 0)
+                image.DecodePixelWidth = decodePixelWidth;
             image.UriSource = new Uri(path);
             image.EndInit();
             image.Freeze();

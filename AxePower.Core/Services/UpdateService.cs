@@ -39,8 +39,17 @@ public class UpdateService
         "https://api.github.com/repos/mrAbhimanyuVishwakarma/AxePower/releases/latest"
     };
 
+    private static readonly string[] ReleaseMirrorManifestEndpoints = new[]
+    {
+        "https://axepower.vercel.app/releases/update-manifest.json",
+        "https://raw.githubusercontent.com/mrAbhimanyuVishwakarma/AxePower_Download/main/update-manifest.json"
+    };
+
+    private const string GitHubWebLatestReleaseUrl =
+        "https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases/latest";
+
     /// <summary>Single fallback when no assembly version is available; the assembly version is the source of truth.</summary>
-    public const string FallbackVersion = "2.1.6";
+    public const string FallbackVersion = "2.1.8";
 
     public UpdateService(
         LogService logService,
@@ -160,6 +169,20 @@ public class UpdateService
                     }
                 }
 
+                string? sha256SumsHash = null;
+                var sumsAsset = release.Assets.FirstOrDefault(a =>
+                    a.Name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase));
+                if (sumsAsset != null && !string.IsNullOrWhiteSpace(sumsAsset.BrowserDownloadUrl) && !string.IsNullOrWhiteSpace(assetName))
+                {
+                    sha256SumsHash = await TryFetchSha256FromSumsAsync(sumsAsset.BrowserDownloadUrl, assetName, cancellationToken);
+                    if (manifest != null && !string.IsNullOrWhiteSpace(sha256SumsHash) &&
+                        !string.Equals(manifest.Sha256.Trim(), sha256SumsHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _logService.LogWarning("SHA256SUMS.txt hash does not match signed update manifest; ignoring release.");
+                        continue;
+                    }
+                }
+
                 return new UpdateCheckResult
                 {
                     HasUpdate = hasUpdate,
@@ -173,7 +196,9 @@ public class UpdateService
                     PublishedAt = release.PublishedAt,
                     ReleaseUrl = release.HtmlUrl ?? "https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases",
                     Manifest = manifest,
-                    ManifestUrl = manifestUrl
+                    ManifestUrl = manifestUrl,
+                    Sha256SumsExpectedHash = sha256SumsHash,
+                    UpdateSource = endpoint
                 };
             }
             catch (Exception ex)
@@ -181,6 +206,10 @@ public class UpdateService
                 _logService.LogWarning($"Update check failed for {endpoint}: {ex.Message}");
             }
         }
+
+        var mirrorResult = await CheckMirrorEndpointsAsync(currentVersion, cancellationToken);
+        if (mirrorResult != null)
+            return mirrorResult;
 
         return new UpdateCheckResult
         {
@@ -210,6 +239,120 @@ public class UpdateService
         if (!repair.IsComplete)
             throw new UpdateVerificationException($"The release manifest is incomplete ({repair.Describe()}).");
         return manifest;
+    }
+
+    internal static string? ParseSha256Sums(string content, string assetName)
+    {
+        if (string.IsNullOrWhiteSpace(content) || string.IsNullOrWhiteSpace(assetName))
+            return null;
+
+        var targetName = Path.GetFileName(assetName.Trim());
+        foreach (var rawLine in content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length < 66 || line.StartsWith('#'))
+                continue;
+
+            var match = Regex.Match(line, @"^([a-fA-F0-9]{64})\s+[*]?(.+)$");
+            if (!match.Success)
+                continue;
+
+            var file = Path.GetFileName(match.Groups[2].Value.Trim().TrimStart('.', '/', '\\'));
+            if (string.Equals(file, targetName, StringComparison.OrdinalIgnoreCase))
+                return match.Groups[1].Value.ToLowerInvariant();
+        }
+        return null;
+    }
+
+    private async Task<string?> TryFetchSha256FromSumsAsync(string sumsUrl, string assetName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ValidateUpdateUri(new Uri(sumsUrl));
+            using var resp = await _httpClient.GetAsync(sumsUrl, cancellationToken);
+            if (!resp.IsSuccessStatusCode) return null;
+            var content = await resp.Content.ReadAsStringAsync(cancellationToken);
+            return ParseSha256Sums(content, assetName);
+        }
+        catch (Exception ex)
+        {
+            _logService.LogWarning($"Could not fetch SHA256SUMS.txt from {sumsUrl}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task<UpdateCheckResult?> CheckMirrorEndpointsAsync(Version currentVersion, CancellationToken cancellationToken)
+    {
+        var manifestCandidates = new List<string>();
+
+        // 1. GitHub web redirect mirror (bypasses api.github.com rate limits)
+        try
+        {
+            ValidateUpdateUri(new Uri(GitHubWebLatestReleaseUrl));
+            using var headReq = new HttpRequestMessage(HttpMethod.Head, GitHubWebLatestReleaseUrl);
+            using var resp = await _downloadHttpClient.SendAsync(headReq, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if ((int)resp.StatusCode is >= 300 and < 400 && resp.Headers.Location != null)
+            {
+                var location = resp.Headers.Location.IsAbsoluteUri
+                    ? resp.Headers.Location
+                    : new Uri(new Uri(GitHubWebLatestReleaseUrl), resp.Headers.Location);
+                var tag = location.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+                if (!string.IsNullOrWhiteSpace(tag) && !tag.Equals("latest", StringComparison.OrdinalIgnoreCase))
+                {
+                    manifestCandidates.Add($"https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases/download/{tag}/update-manifest.json");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logService.LogWarning($"GitHub web release mirror check failed: {ex.Message}");
+        }
+
+        // 2. Direct mirror manifest endpoints (Vercel site + raw GitHub)
+        manifestCandidates.AddRange(ReleaseMirrorManifestEndpoints);
+
+        foreach (var manifestUrl in manifestCandidates)
+        {
+            try
+            {
+                _logService.LogInfo($"Checking release mirror {manifestUrl}...");
+                var manifest = await DownloadManifestAsync(manifestUrl, cancellationToken);
+                if (!_manifestVerifier.VerifyManifest(manifest, manifest.Signature ?? string.Empty, out var sigError))
+                {
+                    _logService.LogWarning($"Mirror manifest signature verification failed ({manifestUrl}): {sigError}");
+                    continue;
+                }
+
+                var parsedVersion = ParseSemanticVersion(manifest.Version);
+                if (parsedVersion == null) continue;
+
+                var downloadUrl = manifestUrl.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)
+                    ? manifestUrl.Replace("update-manifest.json", manifest.AssetName, StringComparison.OrdinalIgnoreCase)
+                    : $"https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases/download/v{parsedVersion}/{manifest.AssetName}";
+
+                return new UpdateCheckResult
+                {
+                    HasUpdate = parsedVersion > currentVersion,
+                    LatestVersion = parsedVersion.ToString(),
+                    RawTag = "v" + parsedVersion.ToString(),
+                    ReleaseTitle = $"AxePower v{parsedVersion}",
+                    ReleaseNotes = "Release resolved via mirror fallback.",
+                    DownloadUrl = downloadUrl,
+                    AssetName = manifest.AssetName,
+                    FileSizeBytes = manifest.ByteLength,
+                    ReleaseUrl = $"https://github.com/mrAbhimanyuVishwakarma/AxePower_Download/releases/tag/v{parsedVersion}",
+                    Manifest = manifest,
+                    ManifestUrl = manifestUrl,
+                    UpdateSource = manifestUrl
+                };
+            }
+            catch (Exception ex)
+            {
+                _logService.LogWarning($"Mirror update check failed for {manifestUrl}: {ex.Message}");
+            }
+        }
+
+        return null;
     }
 
     public async Task<string> DownloadUpdateAsync(
@@ -534,9 +677,10 @@ public class UpdateService
             }
         }
 
-        // If host is github.com or api.github.com, verify repository path
+        // If host is github.com, api.github.com, or raw.githubusercontent.com, verify repository path
         if (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase))
+            uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
         {
             var path = uri.AbsolutePath.TrimStart('/');
             if (path.StartsWith("repos/", StringComparison.OrdinalIgnoreCase))
@@ -788,6 +932,8 @@ public class UpdateCheckResult
     public string ReleaseUrl { get; set; } = string.Empty;
     public UpdateManifest? Manifest { get; set; }
     public string? ManifestUrl { get; set; }
+    public string? Sha256SumsExpectedHash { get; set; }
+    public string? UpdateSource { get; set; }
 }
 
 public class GitHubReleaseResponse

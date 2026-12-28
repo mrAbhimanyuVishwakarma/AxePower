@@ -7,6 +7,21 @@ using AxePower.Core.Models.Routines;
 
 namespace AxePower.Core.Models;
 
+public enum PerformanceHudMode
+{
+    Off = 0,
+    Simple = 1,
+    Full = 2
+}
+
+public enum PerformanceHudCorner
+{
+    TopLeft = 0,
+    TopRight = 1,
+    BottomLeft = 2,
+    BottomRight = 3
+}
+
 public class AppSettings
 {
     [JsonPropertyName("schemaVersion")]
@@ -36,6 +51,24 @@ public class AppSettings
     /// <summary>While Game Mode is on, give every known game Windows' "High performance" GPU.</summary>
     [JsonPropertyName("gameModeUseDedicatedGpu")]
     public bool GameModeUseDedicatedGpu { get; set; } = false;
+
+    /// <summary>
+    /// Optional: when true, Game Mode switches supported OEM firmware (e.g. Lenovo LOQ/Legion)
+    /// to Custom thermal mode instead of Performance mode. Off by default because Custom mode
+    /// can be unstable on some laptops.
+    /// </summary>
+    [JsonPropertyName("gameModeUseCustomThermalMode")]
+    public bool GameModeUseCustomThermalMode { get; set; } = false;
+
+    [JsonPropertyName("performanceHudMode")]
+    public PerformanceHudMode PerformanceHudMode { get; set; } = PerformanceHudMode.Off;
+
+    [JsonPropertyName("performanceHudCorner")]
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public PerformanceHudCorner PerformanceHudCorner { get; set; } = PerformanceHudCorner.TopLeft;
+
+    [JsonPropertyName("performanceHudHotkey")]
+    public string PerformanceHudHotkey { get; set; } = "Ctrl+Shift+O";
 
     /// <summary>
     /// exe path → the UserGpuPreferences value it had before Game Mode changed it (null: none).
@@ -155,7 +188,7 @@ public class AppSettings
 
     private static List<string> CreateDefaultHiddenTrayMenuItems() => new()
     {
-        "PhoneControl", "SecondMonitor", "LanDrop", "PhoneLink",
+        "Friends", "PhoneControl", "SecondMonitor", "LanDrop", "PhoneLink",
         "SystemCare", "Debloat", "Terminal", "Trust", "Profile"
     };
 
@@ -237,6 +270,10 @@ public class AppSettings
             LastSelectedPowerMode = this.LastSelectedPowerMode,
             PowerPlansInitialized = this.PowerPlansInitialized,
             GameModeUseDedicatedGpu = this.GameModeUseDedicatedGpu,
+            GameModeUseCustomThermalMode = this.GameModeUseCustomThermalMode,
+            PerformanceHudMode = this.PerformanceHudMode,
+            PerformanceHudCorner = this.PerformanceHudCorner,
+            PerformanceHudHotkey = this.PerformanceHudHotkey,
             GpuPreferenceBackups = new Dictionary<string, string?>(this.GpuPreferenceBackups ?? new(), StringComparer.OrdinalIgnoreCase),
             LowBatteryRuleEnabled = this.LowBatteryRuleEnabled,
             LowBatteryThresholdPercent = this.LowBatteryThresholdPercent,

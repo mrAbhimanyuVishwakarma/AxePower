@@ -189,6 +189,12 @@ internal static class PowerInterop
         return ac && dc;
     }
 
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerSetActiveOverlayScheme(Guid OverlaySchemeGuid);
+
+    public static bool SetActiveOverlayScheme(Guid overlayGuid) =>
+        PowerSetActiveOverlayScheme(overlayGuid) == ERROR_SUCCESS;
+
     [DllImport("kernel32.dll")]
     private static extern IntPtr LocalFree(IntPtr hMem);
 }

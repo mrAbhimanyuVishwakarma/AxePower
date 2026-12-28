@@ -42,6 +42,7 @@ public sealed class HotkeyService : IDisposable
     private HwndSource? _source;
     private IntPtr _handle;
     private int _nextId = 0xA1E0;
+    private int? _performanceHudHotkeyId;
     private bool _disposed;
 
     public HotkeyService(SettingsService settings, LogService log)
@@ -52,6 +53,9 @@ public sealed class HotkeyService : IDisposable
 
     /// <summary>Raised on the UI thread when a registered shortcut is pressed.</summary>
     public event EventHandler<ShortcutAction>? Pressed;
+
+    /// <summary>Raised on the UI thread when the Performance HUD cycle hotkey is pressed.</summary>
+    public event EventHandler? PerformanceHudCyclePressed;
 
     /// <summary>Raised after every re-registration, so Settings can refresh what it shows.</summary>
     public event EventHandler? ConflictsChanged;
@@ -90,7 +94,18 @@ public sealed class HotkeyService : IDisposable
         UnregisterAll();
         _conflicts.Clear();
 
-        var shortcuts = _settings.GetSettings().Music.Shortcuts ?? new ShortcutSettings();
+        var appSettings = _settings.GetSettings();
+        var hudBinding = appSettings.PerformanceHudHotkey;
+        if (!string.IsNullOrWhiteSpace(hudBinding) && Shortcut.TryParse(hudBinding, out var hudShortcut) && TryKeyCode(hudShortcut.Key, out uint hudVk))
+        {
+            int hudId = _nextId++;
+            if (RegisterHotKey(_handle, hudId, (uint)hudShortcut.Modifiers | ModNoRepeat, hudVk))
+                _performanceHudHotkeyId = hudId;
+            else
+                _log.LogWarning($"[GameMode] Performance HUD hotkey '{hudBinding}' could not be registered.");
+        }
+
+        var shortcuts = appSettings.Music.Shortcuts ?? new ShortcutSettings();
         if (!shortcuts.GlobalHotkeysEnabled)
         {
             ConflictsChanged?.Invoke(this, EventArgs.Empty);
@@ -129,7 +144,18 @@ public sealed class HotkeyService : IDisposable
 
     private IntPtr OnMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg != WmHotkey || !_registered.TryGetValue(wParam.ToInt32(), out var action)) return IntPtr.Zero;
+        if (msg != WmHotkey) return IntPtr.Zero;
+
+        int id = wParam.ToInt32();
+        if (_performanceHudHotkeyId.HasValue && id == _performanceHudHotkeyId.Value)
+        {
+            handled = true;
+            try { PerformanceHudCyclePressed?.Invoke(this, EventArgs.Empty); }
+            catch (Exception ex) { _log.LogWarning($"[GameMode] Performance HUD hotkey failed: {ex.Message}"); }
+            return IntPtr.Zero;
+        }
+
+        if (!_registered.TryGetValue(id, out var action)) return IntPtr.Zero;
 
         handled = true;
         try
@@ -164,6 +190,11 @@ public sealed class HotkeyService : IDisposable
 
     private void UnregisterAll()
     {
+        if (_performanceHudHotkeyId.HasValue)
+        {
+            try { UnregisterHotKey(_handle, _performanceHudHotkeyId.Value); } catch { /* Best-effort: released on close. */ }
+            _performanceHudHotkeyId = null;
+        }
         foreach (int id in _registered.Keys.ToList())
         {
             try { UnregisterHotKey(_handle, id); } catch { /* Best-effort: the hotkey is released anyway when the window closes. */ }

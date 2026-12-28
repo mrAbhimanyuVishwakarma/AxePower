@@ -96,6 +96,8 @@ public sealed class RecentlyPlayedService : IPlayerIntegration
                 Save(_plays);
             }
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private List<RecentPlay> Plays() => _plays ??= Load();

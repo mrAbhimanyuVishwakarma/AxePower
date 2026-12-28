@@ -24,7 +24,7 @@ Dispatcher types (checked: no `System.Windows.*` UI namespaces in Core). This is
 architectural rule the code already keeps everywhere, and it must stay that way.
 
 Out of the solution but part of the product: `Installer/` (Inno Setup), `supabase/` (Postgres
-migrations and two Edge Functions: `delete-account`, `steam-login`), `AppWebsite/` (static site),
+migrations and three Edge Functions: `delete-account`, `steam-login`, `create-github-issue`), `AppWebsite/` (static site),
 and `AxePower Mobile/` (a separate Flutter app, not covered here).
 
 ## 2. Processes and trust boundaries
@@ -78,7 +78,7 @@ That is why Prompts 12–15 hardened those parsers so heavily. It is also why st
 | Inbound | LAN Drop / phone portal, TCP 5050 (configurable) | `LanDropService` | Bound to the chosen adapter only; refused on Public/unclassified networks unless allowed per session; session token, cookie, rate limit (see `docs/security/`) |
 | Loopback | OAuth callback | `OAuthLoopback` | 127.0.0.1, one callback, then closed |
 | Local IPC | single-instance pipe | `App` | named pipe, same user |
-| Outbound | `kjnqsgdlcytpooueymdt.supabase.co` (REST and Auth) | `SupabaseAccountApi` | Account sign-in and profile requests |
+| Outbound | `hdmyjmisnatrhbaemiwq.supabase.co` (REST, Auth, and Edge Functions) | `SupabaseAccountApi`, `IssueReportService` | Account sign-in, profile requests, and optional redacted issue reports |
 | Outbound | `api.github.com`, `github.com` | `UpdateService`, `WinGetHubService`, tool downloads | signed update manifest and tool downloads (see [Signed Updates](../security/SIGNED_UPDATES.md)) |
 | Outbound | YouTube / YouTube Music, `lrclib.net`, `lyrics.kugou.com`, cover-art hosts | Music providers and lyrics | only when Music uses them |
 | Outbound | NVIDIA, MSI, vendor and tool download sites | `GraphicsDriverService`, `DriverUpdateService`, `ToolsService`, Software Hub | user-initiated |

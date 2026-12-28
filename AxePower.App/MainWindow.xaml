@@ -242,12 +242,112 @@
                             <ResourceDictionary Source="/AxePower;component/Resources/TrayMenuStyles.xaml"/>
                         </ContextMenu.Resources>
 
+                        <!-- Mini Now Playing Card (shown when Local or Echo Music is active) -->
+                        <Border x:Name="TrayItem_NowPlaying" Width="262" Margin="6,6,6,2"
+                                DataContext="{Binding MusicVm.NowPlaying}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCurrent}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <Border Padding="10" CornerRadius="12"
+                                        Background="{DynamicResource ElevatedCardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                        <!-- Row 1: Artwork + Title/Artist -->
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="8" Margin="0,0,10,0"
+                                                    Background="{DynamicResource CardBackgroundBrush}" ClipToBounds="True">
+                                                <Grid>
+                                                    <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Image Source="{Binding Cover}" Stretch="UniformToFill"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Artist}" FontSize="11" Margin="0,1,0,0"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Row 2: Seek bar -->
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding PositionText}" FontSize="10.5" MinWidth="28"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                            <Slider Grid.Column="1" Style="{DynamicResource MusicSliderStyle}" Margin="6,0" VerticalAlignment="Center"
+                                                    Minimum="0" Maximum="{Binding SeekMaximum}" Value="{Binding PositionSeconds, Mode=TwoWay}"
+                                                    SmallChange="5" LargeChange="5"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontSize="10.5" MinWidth="28" TextAlignment="Right"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                        </Grid>
+
+                                        <!-- Row 3: Transport Controls -->
+                                        <UniformGrid Rows="1" HorizontalAlignment="Center" Width="210" Margin="0,0,0,8">
+                                            <ToggleButton Style="{DynamicResource MusicIconButtonStyle}" Width="30" Height="30" FontSize="12"
+                                                          Content="&#xE8B1;" HorizontalAlignment="Center"
+                                                          IsChecked="{Binding IsShuffle, Mode=TwoWay}" IsEnabled="{Binding CanShuffle}"/>
+                                            <Button Style="{DynamicResource MusicIconButtonStyle}" Width="30" Height="30" FontSize="12"
+                                                    Content="&#xE892;" HorizontalAlignment="Center"
+                                                    Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}"/>
+                                            <Button Style="{DynamicResource MusicPlayButtonStyle}" Width="36" Height="36" FontSize="13"
+                                                    HorizontalAlignment="Center"
+                                                    Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF"
+                                                    Content="{Binding PlayPauseGlyph}" Command="{Binding PlayPauseCommand}"/>
+                                            <Button Style="{DynamicResource MusicIconButtonStyle}" Width="30" Height="30" FontSize="12"
+                                                    Content="&#xE893;" HorizontalAlignment="Center"
+                                                    Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}"/>
+                                            <ToggleButton Style="{DynamicResource MusicIconButtonStyle}" Width="30" Height="30" FontSize="12"
+                                                          Content="{Binding RepeatGlyph}" HorizontalAlignment="Center"
+                                                          IsChecked="{Binding IsRepeatOn, Mode=TwoWay}" IsEnabled="{Binding CanRepeat}"/>
+                                        </UniformGrid>
+
+                                        <!-- Row 4: Volume Pill -->
+                                        <Border CornerRadius="14" Padding="8,2"
+                                                Background="{DynamicResource CardBackgroundBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="0" Style="{DynamicResource MusicIconButtonStyle}" Width="24" Height="24" FontSize="11"
+                                                        Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}"/>
+                                                <Slider Grid.Column="1" Style="{DynamicResource MusicSliderStyle}" Margin="4,0,4,0" VerticalAlignment="Center"
+                                                        Minimum="0" Maximum="{Binding VolumeMaximum}" Value="{Binding VolumePercent, Mode=TwoWay}"
+                                                        SmallChange="5" LargeChange="10"/>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="6,8,6,2" Opacity="0.5"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Group 1: Modes. The only items with an icon, in a fixed colour per mode (the same in
                              every skin); their text is plain like the rest of the menu -->
                         <MenuItem x:Name="TrayItem_Eco" Header="Eco" Icon="&#xE706;" Foreground="#1FA855" Tag="ModeColour" Command="{Binding ApplyPowerModeCommand}" CommandParameter="Eco"/>
                         <MenuItem x:Name="TrayItem_Smart" Header="Smart" Icon="&#xE72C;" Foreground="#3B82F6" Tag="ModeColour" Command="{Binding ApplyPowerModeCommand}" CommandParameter="Smart"/>
                         <MenuItem x:Name="TrayItem_Beast" Header="Beast" Icon="&#xE7FC;" Foreground="#EF4444" Tag="ModeColour" Command="{Binding ApplyPowerModeCommand}" CommandParameter="Beast"/>
-                        <MenuItem x:Name="TrayItem_GameMode" Header="Game Mode" Icon="&#xE7FC;" Foreground="#A855F7" Tag="ModeColour" Command="{Binding ApplyPowerModeCommand}" CommandParameter="GameMode"/>
+                        <MenuItem x:Name="TrayItem_GameMode" Header="Game Mode" Icon="&#xE7FC;" Foreground="#A855F7" Tag="ModeColour" Command="{Binding ApplyPowerModeCommand}" CommandParameter="GameMode" Click="OpenApp_Click"/>
 
                         <Separator x:Name="TraySeparator1"/>
 
@@ -260,6 +360,7 @@
                         <Separator x:Name="TraySeparator2"/>
 
                         <!-- Connection -->
+                        <MenuItem x:Name="TrayItem_Friends" Header="Friends" Tag="Friends" Click="OpenAppAndNavigate_Click"/>
                         <MenuItem x:Name="TrayItem_PhoneControl" Header="Phone Control" Tag="PhoneHub" Click="OpenAppAndNavigate_Click"/>
                         <MenuItem x:Name="TrayItem_SecondMonitor" Header="Second Monitor" Tag="SecondMonitor" Click="OpenAppAndNavigate_Click"/>
                         <MenuItem x:Name="TrayItem_LanDrop" Header="LAN Drop" Tag="LanDrop" Click="OpenAppAndNavigate_Click"/>

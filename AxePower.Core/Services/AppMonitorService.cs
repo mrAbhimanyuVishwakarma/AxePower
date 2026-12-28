@@ -15,11 +15,16 @@ public class AppMonitorService : IDisposable
     private readonly AppKillerService _appKillerService;
     private readonly LogService _logService;
     private readonly NotificationService _notificationService;
+    private readonly GameScannerService? _gameScannerService;
 
     private ManagementEventWatcher? _startWatcher;
     private ManagementEventWatcher? _stopWatcher;
+    private System.Threading.Timer? _gameScanTimer;
     private bool _isRunning = false;
     private string? _activeTrackedApp = null;
+    private PowerMode? _modeBeforeTrackedApp = null;
+    private HashSet<string> _knownGameExecutables = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _lastLibraryRefreshUtc = DateTime.MinValue;
 
     /// <summary>
     /// Raised with the process name when an app rule matches and its mode is being applied.
@@ -39,7 +44,8 @@ public class AppMonitorService : IDisposable
         PowerPlanService powerPlanService,
         AppKillerService appKillerService,
         LogService logService,
-        NotificationService notificationService)
+        NotificationService notificationService,
+        GameScannerService? gameScannerService = null)
     {
         _settingsService = settingsService;
         _autoSwitchService = autoSwitchService;
@@ -47,6 +53,7 @@ public class AppMonitorService : IDisposable
         _appKillerService = appKillerService;
         _logService = logService;
         _notificationService = notificationService;
+        _gameScannerService = gameScannerService;
     }
 
     public void Start()
@@ -61,6 +68,11 @@ public class AppMonitorService : IDisposable
             StartWatchers();
         }
 
+        // Always scan for running games on startup and periodically so Game Mode engages even
+        // if a game was already open before AxePower launched or WMI trace isn't elevated.
+        _ = CheckRunningGamesAsync();
+        _gameScanTimer = new System.Threading.Timer(_ => _ = CheckRunningGamesAsync(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+
         _isRunning = true;
         _logService.LogInfo("AppMonitorService started.");
     }
@@ -70,6 +82,8 @@ public class AppMonitorService : IDisposable
         if (!_isRunning) return;
 
         _settingsService.OnSettingsChanged -= OnSettingsChanged;
+        _gameScanTimer?.Dispose();
+        _gameScanTimer = null;
         StopWatchers();
 
         _isRunning = false;
@@ -142,41 +156,23 @@ public class AppMonitorService : IDisposable
 
     private void OnProcessStarted(object sender, EventArrivedEventArgs e)
     {
-        var settings = _settingsService.GetSettings();
-        if (!settings.AppRulesEnabled || settings.AppRules.Count == 0) return;
-
-        // If we are already tracking an active app, don't override it until it closes
         if (_activeTrackedApp != null) return;
 
         string? processName = e.NewEvent.Properties["ProcessName"]?.Value?.ToString();
         if (string.IsNullOrEmpty(processName)) return;
 
-        var rule = settings.AppRules.FirstOrDefault(r => r.ExecutableName.Equals(processName, StringComparison.OrdinalIgnoreCase));
+        var settings = _settingsService.GetSettings();
+        var rule = settings.AppRulesEnabled
+            ? settings.AppRules.FirstOrDefault(r => r.ExecutableName.Equals(processName, StringComparison.OrdinalIgnoreCase))
+            : null;
+
         if (rule != null)
         {
-            _logService.LogInfo($"App rule triggered: {processName} started. Applying mode: {rule.TargetMode}.");
-            _activeTrackedApp = processName;
-            
-            // Apply mode
-            _autoSwitchService.Pause();
-            
-            if (settings.GameBoosterEnabled && settings.AppsToClose != null)
-            {
-                int killedCount = _appKillerService.KillBackgroundApps(settings.AppsToClose);
-                if (killedCount > 0)
-                {
-                    _logService.LogInfo($"Game Booster: Killed {killedCount} background apps.");
-                }
-            }
-
-            Task.Run(async () => 
-            {
-                bool success = await _powerPlanService.ApplyModeAsync(rule.TargetMode);
-                if (success && AutoSwitchService.ShouldNotifyModeSwitch(_settingsService.GetSettings()))
-                    _notificationService.Show($"Game Mode: Switched to {rule.TargetMode}");
-            });
-
-            RaiseTrackedAppEvent(TrackedAppStarted, processName);
+            _ = ActivateTrackedGameAsync(processName, rule.TargetMode, settings);
+        }
+        else if (_knownGameExecutables.Contains(processName))
+        {
+            _ = ActivateTrackedGameAsync(processName, PowerMode.GameMode, settings);
         }
     }
 
@@ -189,27 +185,111 @@ public class AppMonitorService : IDisposable
 
         if (processName.Equals(_activeTrackedApp, StringComparison.OrdinalIgnoreCase))
         {
-            _logService.LogInfo($"App rule ended: {processName} stopped. Reverting to Smart Mode.");
-            _activeTrackedApp = null;
-            
-            // Resume AutoSwitchService, which will re-evaluate and apply the correct standard mode
-            _autoSwitchService.Resume();
+            _ = DeactivateTrackedGameAsync(processName);
+        }
+    }
+
+    private async Task CheckRunningGamesAsync()
+    {
+        try
+        {
+            if (_gameScannerService != null && DateTime.UtcNow - _lastLibraryRefreshUtc > TimeSpan.FromMinutes(5))
+            {
+                var games = await _gameScannerService.GetInstalledGamesAsync();
+                _knownGameExecutables = games
+                    .Select(g => Path.GetFileName(!string.IsNullOrEmpty(g.ExecutablePath) ? g.ExecutablePath : g.ExecutableName))
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                _lastLibraryRefreshUtc = DateTime.UtcNow;
+            }
 
             var settings = _settingsService.GetSettings();
-            if (settings.GameBoosterEnabled)
+            var running = System.Diagnostics.Process.GetProcesses();
+            var runningNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in running)
             {
-                int restartedCount = _appKillerService.RestartBackgroundApps();
-                if (restartedCount > 0)
+                try { runningNames.Add(p.ProcessName + ".exe"); }
+                catch (Exception) { /* Process may have exited before name read. */ }
+                finally { p.Dispose(); }
+            }
+
+            if (_activeTrackedApp != null)
+            {
+                if (!runningNames.Contains(_activeTrackedApp))
+                    await DeactivateTrackedGameAsync(_activeTrackedApp);
+                return;
+            }
+
+            if (settings.AppRulesEnabled)
+            {
+                var matchedRule = settings.AppRules.FirstOrDefault(r => runningNames.Contains(r.ExecutableName));
+                if (matchedRule != null)
                 {
-                    _logService.LogInfo($"Game Booster: Restarted {restartedCount} background apps.");
+                    await ActivateTrackedGameAsync(matchedRule.ExecutableName, matchedRule.TargetMode, settings);
+                    return;
                 }
             }
 
-            if (AutoSwitchService.ShouldNotifyModeSwitch(settings))
-                _notificationService.Show("Game Mode: App closed, reverting power mode.");
-
-            RaiseTrackedAppEvent(TrackedAppStopped, processName);
+            var detectedGame = _knownGameExecutables.FirstOrDefault(runningNames.Contains);
+            if (detectedGame != null)
+            {
+                await ActivateTrackedGameAsync(detectedGame, PowerMode.GameMode, settings);
+            }
         }
+        catch (Exception ex)
+        {
+            _logService.LogInfo($"Game detection scan skipped: {ex.Message}");
+        }
+    }
+
+    private async Task ActivateTrackedGameAsync(string processName, PowerMode targetMode, AppSettings settings)
+    {
+        _logService.LogInfo($"Game detected: {processName} running. Applying mode: {targetMode}.");
+        _activeTrackedApp = processName;
+        _modeBeforeTrackedApp = await _powerPlanService.GetActivePowerModeAsync();
+
+        _autoSwitchService.Pause();
+
+        if (settings.GameBoosterEnabled && settings.AppsToClose != null)
+        {
+            int killedCount = _appKillerService.KillBackgroundApps(settings.AppsToClose);
+            if (killedCount > 0)
+                _logService.LogInfo($"Game Booster: Killed {killedCount} background apps.");
+        }
+
+        bool success = await _powerPlanService.ApplyModeAsync(targetMode);
+        if (success && AutoSwitchService.ShouldNotifyModeSwitch(_settingsService.GetSettings()))
+            _notificationService.Show($"Game Mode: {processName} detected — switched to {targetMode}");
+
+        RaiseTrackedAppEvent(TrackedAppStarted, processName);
+    }
+
+    private async Task DeactivateTrackedGameAsync(string processName)
+    {
+        _logService.LogInfo($"Tracked game ended: {processName} stopped. Restoring previous mode.");
+        _activeTrackedApp = null;
+        var previousMode = _modeBeforeTrackedApp;
+        _modeBeforeTrackedApp = null;
+
+        _autoSwitchService.Resume();
+
+        var settings = _settingsService.GetSettings();
+        if (!settings.AutoSwitchEnabled && previousMode.HasValue && previousMode.Value != PowerMode.GameMode)
+        {
+            await _powerPlanService.ApplyModeAsync(previousMode.Value);
+        }
+
+        if (settings.GameBoosterEnabled)
+        {
+            int restartedCount = _appKillerService.RestartBackgroundApps();
+            if (restartedCount > 0)
+                _logService.LogInfo($"Game Booster: Restarted {restartedCount} background apps.");
+        }
+
+        if (AutoSwitchService.ShouldNotifyModeSwitch(settings))
+            _notificationService.Show("Game Mode: Game closed, restoring power mode.");
+
+        RaiseTrackedAppEvent(TrackedAppStopped, processName);
     }
 
     /// <summary>Subscriber failures are logged, never allowed to break the rule engine.</summary>

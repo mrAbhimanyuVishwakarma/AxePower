@@ -301,6 +301,25 @@ public sealed class AccountService : IDisposable
         }
     }
 
+    /// <summary>Returns a fresh access token when signed in, or null if signed out/offline.</summary>
+    public async Task<string?> TryGetAccessTokenAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (_session is null) return null;
+            return await WithTokenAsync(token => Task.FromResult<string?>(token), ct);
+        }
+        catch (AccountException)
+        {
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Deletes the account and everything tied to it on the server, then signs out.</summary>
     public async Task DeleteAccountAsync(CancellationToken ct = default)
     {

@@ -11,8 +11,8 @@ namespace AxePower.Core.Services.Accounts;
 public sealed record SupabaseProject(Uri Url, string PublishableKey)
 {
     public static SupabaseProject AxePower { get; } = new(
-        new Uri("https://kjnqsgdlcytpooueymdt.supabase.co"),
-        "sb_publishable__WFKuy8jF5iwSMH0dgTikw_Hv864_Pp");
+        new Uri("https://hdmyjmisnatrhbaemiwq.supabase.co"),
+        "sb_publishable_Tv0veFKh9YGzHjodweK-AQ_lmIJUCSZ");
 }
 
 /// <summary>The one-click sign-ins. Email and password is separate.</summary>

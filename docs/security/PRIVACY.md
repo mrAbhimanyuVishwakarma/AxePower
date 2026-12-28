@@ -42,6 +42,7 @@ unless the user saves a diagnostic bundle and shares it themselves.
 | Downloaded installers | Graphics driver installers | `%LOCALAPPDATA%\AxePower\Downloads` | Until deleted | Delete from Trust & Permissions |
 | Downloaded tools | scrcpy and portable apps | `%LOCALAPPDATA%\AxePower\tools, Tools` | Until removed | Software Hub |
 | Game artwork | Posters for installed games | `%APPDATA%\AxePower\CoverArt` | Until deleted | Delete from Trust & Permissions |
+| Custom game posters | Custom game thumbnails picked in Game Mode | `%LOCALAPPDATA%\AxePower\posters` | Until deleted | Manage in Game Mode or File Explorer |
 | Custom skins | Skins the user added | `%APPDATA%\AxePower\Skins` | Until deleted | File Explorer |
 | Driver update script | The PowerShell script used for a driver update | `%LOCALAPPDATA%\AxePower\Scripts` | Until deleted | Delete from Trust & Permissions |
 
@@ -66,9 +67,9 @@ each service sees under its own privacy policy. AxePower runs no server of its o
 | Connection | Hosts | Purpose and trigger | Data sent | User control |
 |---|---|---|---|---|
 | AxePower updates (GitHub) | api.github.com, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com | Find and download AxePower updates. At start-up when "Check for updates automatically" is on (chosen on the welcome screen), and on Check for updates; downloads only when installing | AxePower's version | Settings › Updates & Maintenance |
-| AxePower account (Supabase) | kjnqsgdlcytpooueymdt.supabase.co | Sign in, refresh the session, save the profile, delete the account; only when signed in | Email and password or the provider's result; username, display name, avatar link | Don't sign in, or sign out |
+| AxePower account (Supabase) | hdmyjmisnatrhbaemiwq.supabase.co | Sign in, refresh the session, save the profile, submit a diagnostics issue report, delete the account; only when signed in | Email and password or the provider's result; username, display name, avatar link; redacted diagnostics if submitted | Don't sign in, or sign out |
 | Google, GitHub, Discord or Steam sign-in | accounts.google.com, github.com, discord.com, steamcommunity.com (in the browser) | Sign in with that provider, only when chosen | What the user approves on the provider's page; AxePower receives a sign-in code on 127.0.0.1 | Use email or no account |
-| Remote access for AxePower Mobile (Supabase Realtime) | kjnqsgdlcytpooueymdt.supabase.co | **Turned off in this version**; it never connects ([REMOTE_ACCESS.md](REMOTE_ACCESS.md)) | Nothing | Nothing needed |
+| Remote access for AxePower Mobile (Supabase Realtime) | hdmyjmisnatrhbaemiwq.supabase.co | **Turned off in this version**; it never connects ([REMOTE_ACCESS.md](REMOTE_ACCESS.md)) | Nothing | Nothing needed |
 | YouTube Music | youtube.com, music.youtube.com, googlevideo.com, i.ytimg.com | Search, play or save a song from YouTube; captions as lyrics; artwork | Search words and played songs | Use only This PC as the music source |
 | Lyrics (LRCLIB, KuGou) | lrclib.net, lyrics.kugou.com | Find lyrics while the lyrics panel is open | Title, artist, album, length | Keep the panel closed |
 | Game artwork (Steam CDN) | cdn.cloudflare.steamstatic.com, shared.cloudflare.steamstatic.com, steamcdn-a.akamaihd.net, store.steampowered.com | Posters for installed games in Game Mode, once per game | The game's Steam ID or name | Delete game artwork |

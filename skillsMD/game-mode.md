@@ -23,6 +23,8 @@ Click the Game Mode button on the Dashboard or in the sidebar to open this page.
 | Pause / restore services | [ServiceThrottlerService.cs](../AxePower.Core/Services/ServiceThrottlerService.cs) |
 | Standby RAM purge | [MemoryOptimizerService.cs](../AxePower.Core/Services/MemoryOptimizerService.cs) |
 | GPU control panel launcher | [GpuControlAppService.cs](../AxePower.Core/Services/GpuControlAppService.cs) |
+| Corner Performance HUD | [PerformanceHudService.cs](../AxePower.App/Services/PerformanceHudService.cs), [PerformanceHudWindow.xaml](../AxePower.App/Views/Overlays/PerformanceHudWindow.xaml) |
+| Sony DualSense HID haptics | [DualSenseService.cs](../AxePower.Core/Services/DualSenseService.cs) |
 
 Related features documented separately: [controller-navigation.md](controller-navigation.md), [msi-afterburner.md](msi-afterburner.md), [auto-switch.md](auto-switch.md) (per-app rules engine).
 

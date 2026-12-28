@@ -42,6 +42,59 @@ public sealed class CoverArtService : ICoverArtService
         _log = log;
     }
 
+    public async Task<string?> GetOriginalCoverFileAsync(Track track, CancellationToken ct)
+    {
+        try
+        {
+            if (!track.IsLocal && Uri.TryCreate(track.ThumbnailUrl, UriKind.Absolute, out var thumbnailUri)
+                && (thumbnailUri.Scheme == Uri.UriSchemeHttps || thumbnailUri.Scheme == Uri.UriSchemeHttp))
+            {
+                return await GetRemoteOriginalCoverAsync(thumbnailUri, ct);
+            }
+
+            if (string.IsNullOrWhiteSpace(track.Path)) return null;
+
+            var folderImage = FindFolderImage(track.Path);
+            var embedded = _tags.ReadEmbeddedCover(track.Path);
+
+            // Embedded art first (or original folder file when no embedded image exists), keeping original resolution untouched.
+            if (embedded != null)
+            {
+                string key = string.IsNullOrEmpty(track.CoverKey) ? Sha1(embedded) : track.CoverKey;
+                string ext = SniffImageExtension(embedded);
+                string target = Path.Combine(_paths.CoversDirectory, $"{key}_original{ext}");
+                if (File.Exists(target)) return target;
+
+                await _generate.WaitAsync(ct);
+                try
+                {
+                    if (File.Exists(target)) return target;
+                    Directory.CreateDirectory(_paths.CoversDirectory);
+                    await WriteAtomicBytesAsync(embedded, target, ct);
+                    return target;
+                }
+                finally
+                {
+                    _generate.Release();
+                }
+            }
+
+            if (folderImage != null && File.Exists(folderImage))
+                return folderImage;
+
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _log?.LogWarning($"[Music] Original cover art unavailable for '{track.DisplayName}': {ex.Message}");
+            return null;
+        }
+    }
+
     public async Task<string?> GetCoverFileAsync(Track track, int size, CancellationToken ct)
     {
         size = Sizes.FirstOrDefault(s => s >= size, 512);
@@ -88,6 +141,43 @@ public sealed class CoverArtService : ICoverArtService
         }
     }
 
+    private async Task<string?> GetRemoteOriginalCoverAsync(Uri uri, CancellationToken ct)
+    {
+        string key = Sha1(Encoding.UTF8.GetBytes(uri.AbsoluteUri));
+        string? cached = FindCachedOriginalRemoteCover(key);
+        if (cached != null) return cached;
+
+        await _generate.WaitAsync(ct);
+        try
+        {
+            cached = FindCachedOriginalRemoteCover(key);
+            if (cached != null) return cached;
+
+            byte[]? bytes = await DownloadArtworkBytesAsync(uri, ct);
+            if (bytes == null || bytes.Length == 0) return null;
+
+            string ext = SniffImageExtension(bytes);
+            string target = Path.Combine(_paths.CoversDirectory, $"{key}_original{ext}");
+            Directory.CreateDirectory(_paths.CoversDirectory);
+            await WriteAtomicBytesAsync(bytes, target, ct);
+            return target;
+        }
+        finally
+        {
+            _generate.Release();
+        }
+    }
+
+    private string? FindCachedOriginalRemoteCover(string key)
+    {
+        foreach (string ext in new[] { ".jpg", ".png", ".webp", ".gif", ".bmp" })
+        {
+            string candidate = Path.Combine(_paths.CoversDirectory, $"{key}_original{ext}");
+            if (File.Exists(candidate)) return candidate;
+        }
+        return null;
+    }
+
     private async Task<string?> GetRemoteCoverAsync(Uri uri, int size, CancellationToken ct)
     {
         string key = Sha1(Encoding.UTF8.GetBytes(uri.AbsoluteUri));
@@ -99,33 +189,67 @@ public sealed class CoverArtService : ICoverArtService
         {
             if (File.Exists(target)) return target;
 
-            using var response = await ArtworkClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxRemoteArtworkBytes)
-                throw new InvalidDataException("Remote artwork exceeds the 10 MB safety limit.");
-
-            await using var source = await response.Content.ReadAsStreamAsync(ct);
-            using var bytes = new MemoryStream();
-            var buffer = new byte[81920];
-            int total = 0;
-            while (true)
-            {
-                int read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), ct);
-                if (read == 0) break;
-                total += read;
-                if (total > MaxRemoteArtworkBytes)
-                    throw new InvalidDataException("Remote artwork exceeds the 10 MB safety limit.");
-                await bytes.WriteAsync(buffer.AsMemory(0, read), ct);
-            }
-
-            if (bytes.Length == 0) return null;
+            byte[]? bytes = await DownloadArtworkBytesAsync(uri, ct);
+            if (bytes == null || bytes.Length == 0) return null;
             Directory.CreateDirectory(_paths.CoversDirectory);
-            await WriteResizedJpegAsync(bytes.ToArray(), size, target, ct);
+            await WriteResizedJpegAsync(bytes, size, target, ct);
             return target;
         }
         finally
         {
             _generate.Release();
+        }
+    }
+
+    private static async Task<byte[]?> DownloadArtworkBytesAsync(Uri uri, CancellationToken ct)
+    {
+        using var response = await ArtworkClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > MaxRemoteArtworkBytes)
+            throw new InvalidDataException("Remote artwork exceeds the 10 MB safety limit.");
+
+        await using var source = await response.Content.ReadAsStreamAsync(ct);
+        using var bytes = new MemoryStream();
+        var buffer = new byte[81920];
+        int total = 0;
+        while (true)
+        {
+            int read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), ct);
+            if (read == 0) break;
+            total += read;
+            if (total > MaxRemoteArtworkBytes)
+                throw new InvalidDataException("Remote artwork exceeds the 10 MB safety limit.");
+            await bytes.WriteAsync(buffer.AsMemory(0, read), ct);
+        }
+        return bytes.Length == 0 ? null : bytes.ToArray();
+    }
+
+    private static string SniffImageExtension(ReadOnlySpan<byte> data)
+    {
+        if (data.Length >= 8 && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47)
+            return ".png";
+        if (data.Length >= 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+            && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P')
+            return ".webp";
+        if (data.Length >= 6 && data[0] == 'G' && data[1] == 'I' && data[2] == 'F')
+            return ".gif";
+        if (data.Length >= 2 && data[0] == 'B' && data[1] == 'M')
+            return ".bmp";
+        return ".jpg";
+    }
+
+    private static async Task WriteAtomicBytesAsync(byte[] data, string target, CancellationToken ct)
+    {
+        string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        await File.WriteAllBytesAsync(temp, data, ct);
+        try
+        {
+            File.Move(temp, target, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temp); } catch (Exception caught) when (ExpectedFailures.FileSystem(caught)) { /* Best-effort: a leftover temp cover is overwritten next time. */ }
+            throw;
         }
     }
 

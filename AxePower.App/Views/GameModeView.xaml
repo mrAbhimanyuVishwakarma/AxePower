@@ -432,6 +432,20 @@
                                                                         </Button>
                                                                     </StackPanel>
 
+                                                                    <!-- Top Left: Change Thumbnail Button -->
+                                                                    <Button Command="{Binding ChangeThumbnailCommand}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                            Background="#80000000" BorderThickness="0" Width="22" Height="22"
+                                                                            Margin="6" Cursor="Hand" ToolTip="Change game thumbnail (original file unchanged)">
+                                                                        <Button.Template>
+                                                                            <ControlTemplate TargetType="Button">
+                                                                                <Border Background="{TemplateBinding Background}" CornerRadius="11">
+                                                                                    <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                                                                               Foreground="#E5E7EB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                </Border>
+                                                                            </ControlTemplate>
+                                                                        </Button.Template>
+                                                                    </Button>
+
                                                                     <!-- Top Right: Delete/Remove Game Button -->
                                                                     <Button Command="{Binding RemoveCommand}" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                                             Background="#80000000" BorderThickness="0" Width="22" Height="22"
@@ -465,8 +479,56 @@
 
                                                     <!-- Bottom Title Footer Bar -->
                                                     <Border Grid.Row="1" Background="{DynamicResource ElevatedCardBackgroundBrush}" Padding="10,0" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0">
-                                                        <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                                   FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <Grid>
+                                                            <!-- Display Name + Pencil Icon -->
+                                                            <Grid Visibility="{Binding IsEditingName, Converter={StaticResource InverseBoolToVis}}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                           FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                                <Button Grid.Column="1" Command="{Binding BeginEditNameCommand}" Cursor="Hand"
+                                                                        Background="Transparent" BorderThickness="0" Padding="4" Margin="4,0,0,0"
+                                                                        VerticalAlignment="Center" ToolTip="Edit visible name (original file unchanged)">
+                                                                    <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="10.5"
+                                                                               Foreground="{DynamicResource MutedTextBrush}"/>
+                                                                </Button>
+                                                            </Grid>
+
+                                                            <!-- Inline Name Editor -->
+                                                            <Grid Visibility="{Binding IsEditingName, Converter={StaticResource BoolToVis}}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBox Text="{Binding EditingNameDraft, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Background="{DynamicResource CardBackgroundBrush}"
+                                                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                                                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                                                                         BorderBrush="{DynamicResource AccentBrush}"
+                                                                         BorderThickness="1" FontSize="11.5" Padding="4,2"
+                                                                         VerticalAlignment="Center">
+                                                                    <TextBox.InputBindings>
+                                                                        <KeyBinding Key="Return" Command="{Binding CommitEditNameCommand}"/>
+                                                                        <KeyBinding Key="Escape" Command="{Binding CancelEditNameCommand}"/>
+                                                                    </TextBox.InputBindings>
+                                                                </TextBox>
+                                                                <Button Grid.Column="1" Command="{Binding CommitEditNameCommand}" Cursor="Hand"
+                                                                        Background="Transparent" BorderThickness="0" Padding="4,2" Margin="4,0,0,0"
+                                                                        VerticalAlignment="Center" ToolTip="Save name">
+                                                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="10.5"
+                                                                               Foreground="{DynamicResource SuccessBrush}"/>
+                                                                </Button>
+                                                                <Button Grid.Column="2" Command="{Binding CancelEditNameCommand}" Cursor="Hand"
+                                                                        Background="Transparent" BorderThickness="0" Padding="4,2"
+                                                                        VerticalAlignment="Center" ToolTip="Cancel">
+                                                                    <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9.5"
+                                                                               Foreground="{DynamicResource MutedTextBrush}"/>
+                                                                </Button>
+                                                            </Grid>
+                                                        </Grid>
                                                     </Border>
                                                 </Grid>
                                             </Border>
@@ -621,10 +683,61 @@
 
                                     <!-- Single Toggle Switch for Gopher -->
                                     <CheckBox Grid.Column="2" Style="{DynamicResource ToggleSwitchStyle}"
-                                              IsChecked="{Binding IsControllerNavigationEnabled, Mode=OneWay}"
-                                              Command="{Binding ToggleControllerNavigationCommand}"
+                                              IsChecked="{Binding IsControllerNavigationEnabled, Mode=TwoWay}"
                                               VerticalAlignment="Center"
+                                              AutomationProperties.Name="Gopher Controller"
                                               ToolTip="Turn Gopher Controller Navigation On or Off"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- FEATURE 3: DUALSENSE HAPTICS & ADAPTIVE TRIGGERS (shown only when PS5 DualSense is connected) -->
+                            <Border x:Name="DualSenseSectionCard"
+                                    Visibility="{Binding IsDualSenseConnected, Converter={StaticResource BoolToVis}}"
+                                    Background="{DynamicResource ElevatedCardBackgroundBrush}" CornerRadius="8" Padding="12,10" Margin="0,8,0,0"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="DualSense Triggers &amp; Haptics"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                                       FontWeight="SemiBold" FontSize="12.5"/>
+                                            <TextBlock Text="{Binding DualSenseStatusText}"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Command="{Binding RefreshDualSenseCommand}"
+                                                Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                ToolTip="Scan for DualSense controller" Padding="4" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </Button>
+                                    </Grid>
+                                    <Grid Grid.Row="1" Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox Grid.Column="0"
+                                                  ItemsSource="{Binding AvailableDualSenseProfiles}"
+                                                  SelectedItem="{Binding SelectedDualSenseProfile, Mode=TwoWay}"
+                                                  IsEnabled="{Binding IsDualSenseConnected}"
+                                                  Height="30" Padding="10,4" FontSize="11.5" Margin="0,0,8,0"
+                                                  VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                                  ToolTip="L2 / R2 adaptive trigger resistance profile"/>
+                                        <Button Grid.Column="1" Command="{Binding TestDualSenseHapticsCommand}"
+                                                Style="{DynamicResource SecondaryButtonStyle}"
+                                                Padding="10,4" Height="30" FontSize="11.5" Content="Test Pulse"
+                                                VerticalAlignment="Center"
+                                                ToolTip="Send a short DualSense haptic pulse and lightbar flash"/>
+                                    </Grid>
                                 </Grid>
                             </Border>
                         </StackPanel>
@@ -890,6 +1003,41 @@
                                         </Button>
                                     </StackPanel>
                                 </Grid>
+
+                                <!-- Corner Performance HUD (Off / Simple / Full) -->
+                                <Border Background="{DynamicResource ElevatedCardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0">
+                                            <TextBlock Text="Corner Performance HUD" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                            <TextBlock FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,1,0,0">
+                                                <Run Text="Hotkey: "/>
+                                                <Run Text="{Binding PerformanceHudHotkeyDisplay}" FontWeight="SemiBold"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding AvailablePerformanceHudModes}"
+                                                  SelectedItem="{Binding SelectedPerformanceHudMode, Mode=TwoWay}"
+                                                  MinWidth="82" Height="30" Padding="8,4" FontSize="11.5" Margin="0,0,6,0"
+                                                  VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                                  ToolTip="Off / Simple (2-row FPS) / Full (Graph + Telemetry)"
+                                                  AutomationProperties.Name="Performance HUD Mode"/>
+                                        <ComboBox Grid.Column="2"
+                                                  ItemsSource="{Binding AvailablePerformanceHudCorners}"
+                                                  DisplayMemberPath="Label"
+                                                  SelectedValuePath="Corner"
+                                                  SelectedValue="{Binding SelectedPerformanceHudCorner, Mode=TwoWay}"
+                                                  MinWidth="106" Height="30" Padding="8,4" FontSize="11.5"
+                                                  VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                                  ToolTip="Choose HUD corner (stays clear of taskbar)"
+                                                  AutomationProperties.Name="Performance HUD Corner"/>
+                                    </Grid>
+                                </Border>
 
                                 <!-- 2x2 Telemetry Grid: CPU, GPU, RAM, NET -->
                                 <Grid Margin="0,0,0,12">

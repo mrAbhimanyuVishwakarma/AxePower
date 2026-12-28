@@ -11,10 +11,12 @@
   <link rel="canonical" href="https://axepower.vercel.app/jobs.html">
 
   <!-- Favicons -->
-  <link rel="icon" type="image/svg+xml" href="assets/favicon/favicon.svg">
-  <link rel="icon" type="image/x-icon" id="appFavicon" href="assets/AxePower_white.ico">
-  <link rel="shortcut icon" id="appShortcutFavicon" href="assets/AxePower_white.ico">
-  <link rel="apple-touch-icon" id="appAppleIcon" href="assets/AxePower_white.ico">
+  <link rel="icon" type="image/png" href="assets/favicon/favicon-96x96.png" sizes="96x96" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon/favicon.svg" />
+  <link rel="shortcut icon" href="assets/favicon/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/favicon/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="AxePower" />
+  <link rel="manifest" href="assets/favicon/site.webmanifest" />
 
   <!-- Analytics loads only after the visitor accepts (see consent.js) -->
   <script src="consent.js"></script>
@@ -86,14 +88,6 @@
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const theme = savedTheme ? savedTheme : (prefersDark ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', theme);
-      
-      const icoPath = theme === 'light' ? 'assets/AxePower_black.ico' : 'assets/AxePower_white.ico';
-      const fav = document.getElementById('appFavicon');
-      const shortFav = document.getElementById('appShortcutFavicon');
-      const appleFav = document.getElementById('appAppleIcon');
-      if (fav) fav.href = icoPath;
-      if (shortFav) shortFav.href = icoPath;
-      if (appleFav) appleFav.href = icoPath;
     })();
   </script>
 </head>
@@ -104,7 +98,7 @@
       <a href="index.html" class="brand-logo" aria-label="AxePower Home">
         <img src="assets/AxePower_white.ico" class="brand-icon-img brand-icon-dark" alt="AxePower Logo" width="28" height="28">
         <img src="assets/AxePower_black.ico" class="brand-icon-img brand-icon-light" alt="AxePower Logo" width="28" height="28">
-        <span class="brand-name">AxePower</span>
+        <span class="brand-name">Axe<span class="brand-name-power">Power</span></span>
       </a>
 
       <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
@@ -185,7 +179,7 @@
         <a href="index.html" class="brand-logo footer-logo">
           <img src="assets/AxePower_white.ico" class="brand-icon-img brand-icon-dark" alt="AxePower Logo" width="28" height="28">
           <img src="assets/AxePower_black.ico" class="brand-icon-img brand-icon-light" alt="AxePower Logo" width="28" height="28">
-          <span class="brand-name">AxePower</span>
+          <span class="brand-name">Axe<span class="brand-name-power">Power</span></span>
         </a>
         <p class="footer-tagline">Your PC. Your Control Center.</p>
       </div>

@@ -116,8 +116,8 @@ function initSiteFooter() {
       </div>
       <div class="container footer-mega-bottom">
         <a href="index.html" class="footer-wordmark" aria-label="AxePower home">
-          <img src="assets/AxePower_white.ico" alt="" width="26" height="26">
-          <span>AxePower</span>
+          <img src="assets/AxePower_white.ico" alt="AxePower Logo" class="brand-icon-img" width="26" height="26">
+          <span>Axe<span class="brand-name-power">Power</span></span>
         </a>
         <p>&copy; <span id="copyrightYear">${new Date().getFullYear()}</span> AxePower. Windows control, made simpler.</p>
         <a href="#" class="footer-back-top" aria-label="Back to top">
@@ -141,16 +141,6 @@ function initSiteFooter() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
-}
-
-function updateThemeFavicon(theme) {
-  const icoPath = theme === 'light' ? 'assets/AxePower_black.ico' : 'assets/AxePower_white.ico';
-  const fav = document.getElementById('appFavicon');
-  const shortFav = document.getElementById('appShortcutFavicon');
-  const appleFav = document.getElementById('appAppleIcon');
-  if (fav) fav.href = icoPath;
-  if (shortFav) shortFav.href = icoPath;
-  if (appleFav) appleFav.href = icoPath;
 }
 
 /**
@@ -263,7 +253,6 @@ function initThemeToggle() {
 
     document.documentElement.setAttribute('data-theme', nextTheme);
     localStorage.setItem('axepower-theme', nextTheme);
-    updateThemeFavicon(nextTheme);
   });
 
   // Listen for OS theme changes if user hasn't set manual override
@@ -271,7 +260,6 @@ function initThemeToggle() {
     if (!localStorage.getItem('axepower-theme')) {
       const systemTheme = e.matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', systemTheme);
-      updateThemeFavicon(systemTheme);
     }
   });
 }

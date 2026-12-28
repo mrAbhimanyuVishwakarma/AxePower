@@ -44,6 +44,7 @@ internal static class TestServiceContainer
         services.AddSingleton<DebloatService>();
         services.AddSingleton<AndroidControlService>();
         services.AddSingleton<ControllerNavigationService>();
+        services.AddSingleton<DualSenseService>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<ITweakService, TweakService>();
         services.AddSingleton<ICacheCleanerService, CacheCleanerService>();

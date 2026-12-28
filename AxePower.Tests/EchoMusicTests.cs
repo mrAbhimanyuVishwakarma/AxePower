@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using AxePower.App.Services;
 using AxePower.App.ViewModels.Music;
 using AxePower.Core.Models.Music;
@@ -74,6 +77,244 @@ public class EchoMusicTests
         }
     });
 
+    [Fact]
+    public Task SwitchToLocalMode_RefreshesCoverArtwork_EvenForSameTrackKeyAfterEchoSession() => _wpf.RunAsync(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "axepower-echo-cover-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string localCoverPath = Path.Combine(dir, "local.png");
+            File.WriteAllBytes(localCoverPath, MakePngBytes(4, 2, Colors.Crimson));
+            byte[] echoCoverBytes = MakePngBytes(8, 8, Colors.RoyalBlue);
+
+            var trackWithCover = new Track(
+                0, Path.Combine(dir, "nashe.mp3"), "Nashe Si Chadh Gayi", new[] { "Arijit Singh" }, "Befikre",
+                null, 1, null, null, Array.Empty<string>(), TimeSpan.FromMinutes(3),
+                new AudioFormatInfo("MP3", 44100, 16, 2, 320, false), null, null, false);
+            var trackWithoutCover = new Track(
+                0, Path.Combine(dir, "nocover.mp3"), "No Cover Track", new[] { "Unknown" }, null,
+                null, 2, null, null, Array.Empty<string>(), TimeSpan.FromMinutes(2),
+                new AudioFormatInfo("MP3", 44100, 16, 2, 320, false), null, null, false);
+
+            var covers = new FakeCoverArt();
+            covers.CoverByPath[trackWithCover.Path] = localCoverPath;
+
+            var player = new FakePlayer();
+            var echo = new FakeEchoMusicService();
+            var settings = new SettingsService(new LogService(), dir);
+            var np = new NowPlayingViewModel(player, covers, settings, new MusicDispatcher(), echoMusic: echo);
+
+            // 1. Load local track with its own cover and pause it
+            await player.OpenAsync(new[] { trackWithCover, trackWithoutCover }, 0, play: false);
+            for (int i = 0; i < 40 && np.CoverPath != localCoverPath; i++)
+            {
+                await Task.Delay(25);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
+            var initialBmp = Assert.IsAssignableFrom<BitmapSource>(np.Cover);
+            Assert.Equal(4, initialBmp.PixelWidth);
+            Assert.Equal(2, initialBmp.PixelHeight);
+
+            // 2. Echo Music Desktop session overwrites Cover with its square 8x8 thumbnail
+            echo.RaiseSession(new ExternalMediaSessionSnapshot(
+                IsActive: true,
+                IsPlaying: true,
+                Title: "Tu Jo Mileya",
+                Artist: "Juss",
+                Album: "Single",
+                Position: TimeSpan.FromSeconds(10),
+                Duration: TimeSpan.FromSeconds(159),
+                CanNext: true,
+                CanPrevious: true,
+                ThumbnailBytes: echoCoverBytes));
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            Assert.True(np.IsExternalEchoActive);
+            var echoBmp = Assert.IsAssignableFrom<BitmapSource>(np.Cover);
+            Assert.Equal(8, echoBmp.PixelWidth);
+            Assert.Equal(8, echoBmp.PixelHeight);
+            Assert.Null(np.CoverPath);
+
+            // 3. Switch back to Local Music on the SAME QueueItem key -> must reload exact original 4x2 local cover
+            np.SwitchToLocalMode();
+            for (int i = 0; i < 40 && np.CoverPath != localCoverPath; i++)
+            {
+                await Task.Delay(25);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
+            Assert.False(np.IsExternalEchoActive);
+            Assert.Equal("Nashe Si Chadh Gayi", np.Title);
+            Assert.Equal(localCoverPath, np.CoverPath);
+            var restoredBmp = Assert.IsAssignableFrom<BitmapSource>(np.Cover);
+            Assert.Equal(4, restoredBmp.PixelWidth);
+            Assert.Equal(2, restoredBmp.PixelHeight);
+
+            // 4. Advance to track without cover -> Cover clears cleanly to null
+            await player.JumpAsync(1);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            Assert.Equal("No Cover Track", np.Title);
+            Assert.Null(np.Cover);
+            Assert.Null(np.CoverPath);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    });
+
+    [Theory]
+    [InlineData(0, 0, 500, 310, 260, 260, 260)]
+    [InlineData(512, 512, 500, 310, 260, 310, 310)]
+    [InlineData(1280, 720, 500, 310, 260, 500, 281)]
+    [InlineData(600, 900, 500, 310, 260, 207, 310)]
+    [InlineData(320, 180, 440, 360, 340, 440, 248)]
+    public void ComputeAdaptedFrameSize_PreservesExactAspectRatioWithoutCropping(
+        double srcW, double srcH, double maxW, double maxH, double fallback, double expectedW, double expectedH)
+    {
+        var (w, h) = NowPlayingViewModel.ComputeAdaptedFrameSize(srcW, srcH, maxW, maxH, fallback);
+        Assert.Equal(expectedW, w);
+        Assert.Equal(expectedH, h);
+    }
+
+    [Fact]
+    public Task CoverArtService_AndNowPlaying_PreserveTrueOriginalMaxResolution() => _wpf.RunAsync(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "axepower-orig-cover-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string songPath = Path.Combine(dir, "track.mp3");
+            File.WriteAllBytes(songPath, Array.Empty<byte>());
+            string folderCover = Path.Combine(dir, "cover.png");
+            File.WriteAllBytes(folderCover, MakePngBytes(1280, 720, Colors.Teal));
+
+            var coverService = new CoverArtService(new TagLibTagReader(), new MusicStoragePaths(dir));
+            var track = new Track(
+                0, songPath, "HD Track", new[] { "Artist" }, "Album", null, 1, null, null,
+                Array.Empty<string>(), TimeSpan.FromMinutes(3),
+                new AudioFormatInfo("MP3", 44100, 16, 2, 320, false), null, null, false);
+
+            string? resized512 = await coverService.GetCoverFileAsync(track, 512, CancellationToken.None);
+            string? originalPath = await coverService.GetOriginalCoverFileAsync(track, CancellationToken.None);
+
+            Assert.NotNull(resized512);
+            Assert.Equal(folderCover, originalPath);
+
+            var player = new FakePlayer();
+            var np = new NowPlayingViewModel(player, coverService, new SettingsService(new LogService(), dir), new MusicDispatcher());
+            await np.OpenTracksAsync(new[] { track }, 0);
+            for (int i = 0; i < 40 && np.CoverPath != folderCover; i++)
+            {
+                await Task.Delay(25);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            }
+
+            var bmp = Assert.IsAssignableFrom<BitmapSource>(np.Cover);
+            Assert.Equal(1280, bmp.PixelWidth);
+            Assert.Equal(720, bmp.PixelHeight);
+            Assert.Equal(500, np.HeroCoverWidth);
+            Assert.Equal(281, np.HeroCoverHeight);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    });
+
+    [Fact]
+    public Task MusicView_HeroArtworkAdaptsAspectRatio_BetweenSquareAndWidescreenCoversWithoutCropping() => _wpf.RunAsync(async () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "axepower-cover-ratio-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            byte[] squarePng = MakePngBytes(120, 120, Colors.MediumPurple);
+            byte[] widePng = MakePngBytes(320, 180, Colors.DeepSkyBlue);
+
+            var player = new FakePlayer();
+            var echo = new FakeEchoMusicService();
+            var settings = new SettingsService(new LogService(), dir);
+            var np = new NowPlayingViewModel(player, new FakeCoverArt(), settings, new MusicDispatcher(), echoMusic: echo);
+            var vm = new MusicViewModel(np, settingsService: settings, covers: new FakeCoverArt(), echoMusic: echo);
+
+            AxePower.Tests.Shell.ShellTestHost.UseAppResources();
+            var view = new AxePower.App.Views.Music.MusicView { DataContext = vm };
+            var host = new System.Windows.Window
+            {
+                Content = view,
+                Width = 1280,
+                Height = 840,
+                WindowStartupLocation = System.Windows.WindowStartupLocation.Manual,
+                Left = -30000,
+                Top = -30000,
+                ShowInTaskbar = false,
+                ShowActivated = false
+            };
+
+            try
+            {
+                using var bindings = new AxePower.Tests.Shell.ShellTestHost.BindingErrors();
+                host.Show();
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+                var border = view.FindName("HeroCoverBorder") as System.Windows.Controls.Border;
+                var img = view.FindName("HeroCoverImage") as System.Windows.Controls.Image;
+                Assert.NotNull(border);
+                Assert.NotNull(img);
+                Assert.Equal(System.Windows.Media.Stretch.Uniform, img!.Stretch);
+
+                // Default no cover -> 260x260
+                Assert.Equal(260, border!.Width);
+                Assert.Equal(260, border.Height);
+
+                // 1:1 square artwork -> 310x310
+                echo.RaiseSession(new ExternalMediaSessionSnapshot(true, true, "Square", "Artist", "", TimeSpan.Zero, TimeSpan.FromMinutes(3), true, true, squarePng));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Equal(310, border.Width);
+                Assert.Equal(310, border.Height);
+                Assert.Equal(new System.Windows.Rect(0, 0, 310, 310), np.HeroCoverClipRect);
+
+                // 16:9 widescreen thumbnail -> 500x281 (uncropped)
+                echo.RaiseSession(new ExternalMediaSessionSnapshot(true, true, "Wide", "Artist", "", TimeSpan.Zero, TimeSpan.FromMinutes(3), true, true, widePng));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Equal(500, border.Width);
+                Assert.Equal(281, border.Height);
+                Assert.Equal(new System.Windows.Rect(0, 0, 500, 281), np.HeroCoverClipRect);
+                Assert.Equal(440, np.AmbientCoverWidth);
+                Assert.Equal(248, np.AmbientCoverHeight);
+
+                Assert.Empty(bindings.Errors);
+            }
+            finally
+            {
+                host.Close();
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    });
+
+    private static byte[] MakePngBytes(int width, int height, Color color)
+    {
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = color.B;
+            pixels[i + 1] = color.G;
+            pixels[i + 2] = color.R;
+            pixels[i + 3] = 255;
+        }
+        var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bmp));
+        using var ms = new MemoryStream();
+        encoder.Save(ms);
+        return ms.ToArray();
+    }
+
     private sealed class FakeEchoMusicService : IEchoMusicService
     {
         public ExternalMediaSessionSnapshot CurrentSession { get; private set; } = ExternalMediaSessionSnapshot.Empty;
@@ -103,22 +344,49 @@ public class EchoMusicTests
 
     private sealed class FakeCoverArt : ICoverArtService
     {
-        public Task<string?> GetCoverFileAsync(Track track, int size, CancellationToken ct) => Task.FromResult<string?>(null);
+        public Dictionary<string, string> CoverByPath { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Task<string?> GetCoverFileAsync(Track track, int size, CancellationToken ct) =>
+            Task.FromResult(CoverByPath.TryGetValue(track.Path, out var path) ? path : null);
+
         public Task<(byte R, byte G, byte B)?> GetDominantColorAsync(Track track, CancellationToken ct) => Task.FromResult<(byte R, byte G, byte B)?>(null);
     }
 
     private sealed class FakePlayer : IMusicPlayerService
     {
-        public PlayerState State { get; } = PlayerState.Empty;
-        public event EventHandler<PlayerState>? StateChanged { add { } remove { } }
+        private QueueItem[] _items = Array.Empty<QueueItem>();
+        public PlayerState State { get; private set; } = PlayerState.Empty;
+        public event EventHandler<PlayerState>? StateChanged;
         public event EventHandler<TimeSpan>? PositionChanged { add { } remove { } }
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task OpenAsync(IReadOnlyList<Track> tracks, int startIndex = 0, bool play = true, bool shuffle = false, CancellationToken ct = default) => Task.CompletedTask;
+        public Task OpenAsync(IReadOnlyList<Track> tracks, int startIndex = 0, bool play = true, bool shuffle = false, CancellationToken ct = default)
+        {
+            _items = new QueueItem[tracks.Count];
+            for (int i = 0; i < tracks.Count; i++) _items[i] = QueueItem.For(tracks[i]);
+            State = PlayerState.Empty with { Queue = _items, Index = startIndex, Playing = play };
+            StateChanged?.Invoke(this, State);
+            return Task.CompletedTask;
+        }
         public Task OpenPathsAsync(IEnumerable<string> filesOrFolders, bool play = true, CancellationToken ct = default) => Task.CompletedTask;
         public Task AddPathsAsync(IEnumerable<string> filesOrFolders, CancellationToken ct = default) => Task.CompletedTask;
-        public Task PlayAsync() => Task.CompletedTask;
-        public Task PauseAsync() => Task.CompletedTask;
-        public Task JumpAsync(int index) => Task.CompletedTask;
+        public Task PlayAsync()
+        {
+            State = State with { Playing = true };
+            StateChanged?.Invoke(this, State);
+            return Task.CompletedTask;
+        }
+        public Task PauseAsync()
+        {
+            State = State with { Playing = false };
+            StateChanged?.Invoke(this, State);
+            return Task.CompletedTask;
+        }
+        public Task JumpAsync(int index)
+        {
+            State = State with { Index = index, Playing = true };
+            StateChanged?.Invoke(this, State);
+            return Task.CompletedTask;
+        }
         public Task TogglePlayPauseAsync() => Task.CompletedTask;
         public Task NextAsync() => Task.CompletedTask;
         public Task PreviousAsync() => Task.CompletedTask;

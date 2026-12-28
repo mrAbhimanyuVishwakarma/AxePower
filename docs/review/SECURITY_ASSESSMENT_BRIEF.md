@@ -19,7 +19,7 @@ says otherwise, these defaults apply.
 
 **Out of scope:**
 
-- AxePower's production Supabase project (`kjnqsgdlcytpooueymdt`) and other users' accounts;
+- AxePower's production Supabase project (`hdmyjmisnatrhbaemiwq`) and other users' accounts;
 - GitHub, YouTube, Steam, Google, Discord, Cloudflare, NVIDIA, Microsoft and every other third
   party;
 - the AxePower website's hosting;

@@ -5,7 +5,7 @@ description: Live list of open issues and unverified work in AxePower Music and 
 
 # AxePower Music — Fix Plan & Verification Ledger
 
-> **Branch:** `v2.1.6` · **Last updated:** 2026-12-07 · **Last commit covered:** `990b38d` plus v2.1.6 working-tree updates. The live checks below still apply.
+> **Branch:** `main` · **Last updated:** 2026-12-17 · **Last commit covered:** v2.1.8 release prep (Echo Music Local 3-tab UI, single-track Auto-play guard, uncropped max-res cover art & borderless branding). The live checks below still apply.
 
 This file is the running list of what is **not** finished or **not** proven in AxePower Music
 and the LAN portal it shares with Phone Hub. It exists because a lot of this work compiles and
@@ -99,31 +99,11 @@ shows one rule with `Profiles: Domain,Private`; upgrade and confirm there is sti
 uninstall and confirm it is gone. Decide whether older per-program rules should be cleaned up.
 **Found:** 2026-10-04 / working tree after `b68f001`
 
-### M1 — No part of the Music UI has ever been rendered
+### M1 — No part of the Music UI has ever been rendered live by the user
 **Where:** [MusicView.xaml](../AxePower.App/Views/Music/MusicView.xaml), [AmbientModeOverlay.xaml](../AxePower.App/Views/Music/AmbientModeOverlay.xaml), [DashboardViewModel.cs](../AxePower.App/ViewModels/DashboardViewModel.cs)
-**Why it matters:** This is the largest untested surface in the feature. The Music Settings
-dialog grew from one 480px panel to a 640px scrolling dialog with five sections (Sources,
-streamed audio, Discovery, Shortcuts, Control other players). None of it, nor the Discovery
-toggle added to the transport row, the "Play from" submenu on queue
-rows, nor the four new What's New cards, has been seen. The 2026-09-25 page rework is also unseen:
-the compact Now Playing card (112px art, transport and volume on one row, the "Up next" line and
-volume percentage label removed — volume shows in the tooltip), the YT Music / Local Music header
-buttons that replaced the lower tabs, the icon-only Ambient button, the Local-only Create Playlist /
-Add Folder toolbar, the Last played list, and the new Ambient Mode section in Music Settings.
-Binding errors and layout breakage would not show up in any test; XAML compiles fine with a
-misspelled binding path. Prompt 28 (2026-10-06) added a keyboard-focus border (the skin's focus
-colour) to the YT Music button and to song-list rows, which hid the focus rectangle and showed
-nothing in its place, and Enter on a focused song row now plays it, as a click does. A test
-enforces the focus states, but neither border has been seen and Enter-to-play has not been pressed.
-Prompt 30 (2026-10-08) replaced the raw exception text in "create playlist" and provider-search
-failures with a plain reason and what to do (`UserMessages`); the new wording has not been seen.
-**How to verify:** Launch the app (it relaunches elevated, so this has to be done by the owner),
-open Music → settings, scroll the whole dialog, right-click a streamed queue row,
-enter Ambient Mode with F11, and check the Dashboard's What's New dropdown. Switch between the YT
-Music and Local Music header buttons and check the active one is lit, the cards and toolbar vanish
-in YT Music, and the transport row does not clip at the narrowest window width (the left column's
-MinWidth is 420). Resize the window and compare against `ui reference/`.
-**Found:** 2026-09-23 / `3689ff4`–`141ebca`
+**Why it matters:** On 2026-12-17 the Music page was redesigned into Echo Music Desktop's two-column layout: a centered Now Playing hero on the left (with adaptive aspect-ratio artwork framing up to 480×300 and Ambient framing up to 440×360 so 1:1, 16:9, and portrait thumbnails display uncropped; removing the lower playlist/library cards and lower Last played list) and a 3-division right panel (**Up Next** with Auto-play + remaining count + Clear queue, **Local Songs** with exclusive Name / Artist / File Type sort filter + search + folder management, and **Last Played**), clicking a local/recent track queues only that single track unless Auto-play is turned on or songs are queued manually (with Auto-play OFF trimming auto-appended upcoming items), and switching between Echo SMTC and Local Music invalidates stale cover artwork even on the same queue item key. Off-screen WPF render tests (`MusicViewRedesignTests`, `EchoMusicTests`, `KeyboardFocusVisibilityTests`) verify zero binding errors across dark, light, and glass skins and visible keyboard focus states, while live interaction in the desktop window (Music Settings scroll, Ambient Mode F11, drag-to-reorder queue, and window resize) still needs visual confirmation.
+**How to verify:** Exit any running tray instance of AxePower, launch the latest build, open Music → switch between `Up Next`, `Local Songs` (test Name / Artist / File Type sorting + `+ Add Folder` + search), and `Last Played`, test `Auto-play` at the end of a short queue, press F11 for Ambient Mode, and resize the window across themes.
+**Found:** 2026-09-23 / `3689ff4`–updated 2026-12-17 on `v2.1.7`
 
 ### M3 — Global hotkeys have never been registered against Windows
 **Where:** [HotkeyService.cs](../AxePower.App/Services/HotkeyService.cs)

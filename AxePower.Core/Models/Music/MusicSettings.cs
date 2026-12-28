@@ -42,6 +42,10 @@ public class MusicSettings
     [JsonPropertyName("resumePlaybackOnStartup")]
     public bool ResumePlaybackOnStartup { get; set; } = false;
 
+    /// <summary>One-time flag after trimming pre-v2.1.7 auto-dumped local folder queues when Auto-play is off.</summary>
+    [JsonPropertyName("singleTrackQueueMigrated")]
+    public bool SingleTrackQueueMigrated { get; set; } = false;
+
     [JsonPropertyName("allowVolumeBoost")]
     public bool AllowVolumeBoost { get; set; } = false;
 
@@ -155,6 +159,7 @@ public class MusicSettings
             MinimumFileSizeKb = MinimumFileSizeKb,
             SplitArtistsOnAmpersandAndComma = SplitArtistsOnAmpersandAndComma,
             ResumePlaybackOnStartup = ResumePlaybackOnStartup,
+            SingleTrackQueueMigrated = SingleTrackQueueMigrated,
             AllowVolumeBoost = AllowVolumeBoost,
             ReplayGainMode = ReplayGainMode,
             ReplayGainPreampDb = ReplayGainPreampDb,

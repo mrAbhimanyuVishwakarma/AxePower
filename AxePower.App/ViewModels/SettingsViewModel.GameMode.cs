@@ -33,6 +33,12 @@ public partial class SettingsViewModel
     [ObservableProperty]
     private bool _gameModeUseDedicatedGpu;
 
+    [ObservableProperty]
+    private bool _gameModeUseCustomThermalMode;
+
+    [ObservableProperty]
+    private string _performanceHudHotkey = "Ctrl+Shift+O";
+
     /// <summary>True once the firmware answered; false shows the NVIDIA panel button instead.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDisplayModeUnsupported))]
@@ -58,7 +64,12 @@ public partial class SettingsViewModel
         _gameModePrompts = prompts;
         _gpuControl = gpuControl;
         // Loading the saved value must not ask for confirmation or save again
-        Rollback(() => GameModeUseDedicatedGpu = CurrentSettings.GameModeUseDedicatedGpu);
+        Rollback(() =>
+        {
+            GameModeUseDedicatedGpu = CurrentSettings.GameModeUseDedicatedGpu;
+            GameModeUseCustomThermalMode = CurrentSettings.GameModeUseCustomThermalMode;
+            PerformanceHudHotkey = CurrentSettings.PerformanceHudHotkey;
+        });
 
         if (_displayModeController != null)
             _ = LoadDisplayModeAsync();
@@ -113,6 +124,106 @@ public partial class SettingsViewModel
         _notificationService.Show(value
             ? "Game Mode will use the dedicated GPU for your games."
             : "Game Mode no longer changes the GPU your games use.");
+    }
+
+    partial void OnGameModeUseCustomThermalModeChanged(bool value)
+    {
+        if (CurrentSettings == null || _suppressGameModePrompts) return;
+
+        CurrentSettings.GameModeUseCustomThermalMode = value;
+        SaveCurrentSettings();
+        _notificationService.Show(value
+            ? "Game Mode will request Custom thermal mode on supported laptops."
+            : "Game Mode will use Performance thermal mode on supported laptops.");
+    }
+
+    [RelayCommand]
+    private void ApplyPerformanceHudHotkey()
+    {
+        if (CurrentSettings == null) return;
+        var text = (PerformanceHudHotkey ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            CurrentSettings.PerformanceHudHotkey = string.Empty;
+            _settingsService.SaveSettings(CurrentSettings);
+            _notificationService?.Show("Performance HUD hotkey cleared.");
+            return;
+        }
+
+        if (!AxePower.Core.Models.Music.Shortcut.TryParse(text, out var parsed) ||
+            !AxePower.App.Services.HotkeyService.TryKeyCode(parsed.Key, out _))
+        {
+            _notificationService?.Show("Invalid hotkey. Example: Ctrl+Shift+O, Alt+F10, Ctrl+Alt+H");
+            return;
+        }
+
+        PerformanceHudHotkey = parsed.ToString();
+        CurrentSettings.PerformanceHudHotkey = PerformanceHudHotkey;
+        _settingsService.SaveSettings(CurrentSettings);
+        _notificationService?.Show($"Performance HUD hotkey set to {PerformanceHudHotkey}.");
+    }
+
+    [RelayCommand]
+    private void ResetPerformanceHudHotkey()
+    {
+        PerformanceHudHotkey = "Ctrl+Shift+O";
+        ApplyPerformanceHudHotkey();
+    }
+
+    [RelayCommand]
+    private void OpenThermalModeSettings()
+    {
+        if (TryLaunchProtocol("lenovo-vantage3://gaming")
+            || TryLaunchProtocol("lenovo-vantage3:")
+            || TryLaunchAppsFolder("E046963F.LenovoCompanion_k1h2ywk1493x8!App")
+            || TryLaunchProtocol("legionspace:")
+            || TryLaunchProtocol("armoury-crate:")
+            || TryLaunchProtocol("myasus:")
+            || TryLaunchProtocol("omencommandcenter:")
+            || TryLaunchProtocol("awcc:")
+            || TryLaunchProtocol("predatorsense:")
+            || TryLaunchProtocol("nitrosense:")
+            || TryLaunchProtocol("ms-settings:powersleep"))
+        {
+            return;
+        }
+
+        _notificationService.Show("Could not open OEM thermal settings or Windows power settings.");
+    }
+
+    private static bool TryLaunchProtocol(string uri)
+    {
+        try
+        {
+            string scheme = uri.Split(':')[0];
+            if (!scheme.Equals("ms-settings", StringComparison.OrdinalIgnoreCase))
+            {
+                using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(scheme);
+                if (key == null) return false;
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.Security.SecurityException or UnauthorizedAccessException)
+        {
+            // Protocol not registered or blocked; caller tries the next OEM fallback.
+            return false;
+        }
+    }
+
+    private static bool TryLaunchAppsFolder(string appUserModelId)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appUserModelId}") { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // Store app not installed or explorer launch failed; caller tries the next fallback.
+            return false;
+        }
     }
 
     partial void OnSelectedDisplayModeChanged(DisplayModeOption? oldValue, DisplayModeOption? newValue)

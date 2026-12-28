@@ -58,8 +58,12 @@ public sealed class TagLibTagReader : ITagReader
             var pictures = file.Tag.Pictures;
             if (pictures == null || pictures.Length == 0) return null;
 
-            var front = pictures.FirstOrDefault(p => p.Type == TagLib.PictureType.FrontCover) ?? pictures[0];
-            return front.Data?.Data is { Length: > 0 } data ? data : null;
+            var front = pictures
+                .Where(p => p.Data?.Data is { Length: > 0 })
+                .OrderByDescending(p => p.Type == TagLib.PictureType.FrontCover)
+                .ThenByDescending(p => p.Data.Data.Length)
+                .FirstOrDefault();
+            return front?.Data?.Data;
         }
         catch
         {

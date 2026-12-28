@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using AxePower.App.Services;
 using AxePower.Core.Models;
 using AxePower.Core.Services;
 
@@ -58,6 +59,8 @@ public partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _startWithWindows;
+
+    private bool _syncingControllerNavigation;
 
     [ObservableProperty]
     private bool _isControllerNavigationEnabled;
@@ -165,10 +168,10 @@ public partial class DashboardViewModel : ObservableObject
             _telemetryService.TelemetryUpdated += OnTelemetryUpdated;
         }
 
-        if (_controllerService != null)
-        {
-            IsControllerNavigationEnabled = _controllerService.IsRunning();
-        }
+        ControllerNavigationCoordinator.Attach(
+            _controllerService,
+            this,
+            static (vm, enabled) => vm.ApplyControllerNavigationState(enabled));
 
         LoadSettings();
         RefreshHardwareSummary();
@@ -374,33 +377,42 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
+    partial void OnIsControllerNavigationEnabledChanged(bool value)
+    {
+        if (_syncingControllerNavigation) return;
+        _ = SetControllerNavigationEnabledAsync(value);
+    }
+
+    private void ApplyControllerNavigationState(bool enabled)
+    {
+        _syncingControllerNavigation = true;
+        try
+        {
+            if (IsControllerNavigationEnabled != enabled)
+            {
+                IsControllerNavigationEnabled = enabled;
+            }
+        }
+        finally
+        {
+            _syncingControllerNavigation = false;
+        }
+    }
+
+    private Task SetControllerNavigationEnabledAsync(bool enable) =>
+        ControllerNavigationCoordinator.SetEnabledAsync(
+            _controllerService,
+            _notificationService,
+            enable,
+            () => IsControllerBusy,
+            busy => IsControllerBusy = busy,
+            ApplyControllerNavigationState);
+
     [RelayCommand]
     public async Task ToggleControllerNavigationAsync()
     {
         if (_controllerService == null || IsControllerBusy) return;
-
-        IsControllerBusy = true;
-        try
-        {
-            var newState = await _controllerService.ToggleAsync();
-            IsControllerNavigationEnabled = newState == ControllerNavigationState.Running;
-            if (IsControllerNavigationEnabled)
-            {
-                _notificationService.Show("Controller Navigation Enabled (Gopher360)");
-            }
-            else
-            {
-                _notificationService.Show("Controller Navigation Disabled");
-            }
-        }
-        catch (Exception ex)
-        {
-            _notificationService.ShowFailure("Start controller navigation", ex);
-        }
-        finally
-        {
-            IsControllerBusy = false;
-        }
+        await SetControllerNavigationEnabledAsync(!_controllerService.IsRunning());
     }
 
     private static void PushHistoryPoint(ObservableCollection<double> collection, double value)
@@ -693,6 +705,24 @@ public partial class DashboardViewModel : ObservableObject
     public static IReadOnlyList<AppFeatureItem> BuildNewFeatures() => new List<AppFeatureItem>
     {
         // Entries are shown in this order.
+        new()
+        {
+            Title = "Corner Performance HUD",
+            Badge = "NEW IN 2.1.8",
+            BadgeColorHex = "#0095DA",
+            Glyph = "\uE9D9",
+            Description = "Live compact FPS, frametime graph, GPU/CPU/RAM telemetry overlay with WorkArea-safe placement across all 4 screen corners.",
+            TargetNavigation = "GameMode"
+        },
+        new()
+        {
+            Title = "Friends",
+            Badge = "NEW IN 2.1.7",
+            BadgeColorHex = "#3B82F6",
+            Glyph = "\uE716",
+            Description = "Private Squads, text & voice channels, direct messages, and unrestricted screen sharing up to 4K 120fps under Connection.",
+            TargetNavigation = "Friends"
+        },
         new()
         {
             Title = "Veyra",

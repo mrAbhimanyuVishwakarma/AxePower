@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using AxePower.App.Services;
 using AxePower.Core.Services;
 using AxePower.Core.Services.Diagnostics;
+using AxePower.Core.Services.Support;
 
 namespace AxePower.App.ViewModels;
 
@@ -22,13 +23,15 @@ public partial class DiagnosticsViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly IDiagnosticsPrompts _prompts;
     private readonly string? _uninstallLogDirectory;
+    private readonly IIssueReportService? _issueReporter;
 
-    public DiagnosticsViewModel(LogService log, SettingsService settings, IDiagnosticsPrompts prompts, string? uninstallLogDirectory = null)
+    public DiagnosticsViewModel(LogService log, SettingsService settings, IDiagnosticsPrompts prompts, string? uninstallLogDirectory = null, IIssueReportService? issueReporter = null)
     {
         _log = log;
         _settings = settings;
         _prompts = prompts;
         _uninstallLogDirectory = uninstallLogDirectory ?? DiagnosticsBundleBuilder.DefaultUninstallLogDirectory;
+        _issueReporter = issueReporter;
         Refresh();
     }
 
@@ -44,6 +47,23 @@ public partial class DiagnosticsViewModel : ObservableObject
 
     [ObservableProperty]
     private string _statusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isIssueReportOpen;
+
+    [ObservableProperty]
+    private string _issueTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _issueDescription = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSubmittingIssue;
+
+    [ObservableProperty]
+    private bool _canOpenIssueInBrowser;
+
+    public bool CanReportIssue => _issueReporter is not null;
 
     [ObservableProperty]
     private bool _hasFiles;
@@ -96,7 +116,7 @@ public partial class DiagnosticsViewModel : ObservableObject
     /// <summary>The inspect-and-export view of what is stored now, or null when nothing is stored.</summary>
     public DiagnosticsBundleViewModel? CreateBundle() =>
         _log.Store is { } store
-            ? new DiagnosticsBundleViewModel(new DiagnosticsBundleBuilder(store, _settings.GetSettings, _uninstallLogDirectory), _log, _prompts)
+            ? new DiagnosticsBundleViewModel(new DiagnosticsBundleBuilder(store, _settings.GetSettings, _uninstallLogDirectory), _log, _prompts, _issueReporter)
             : null;
 
     public static string FormatBytes(long bytes) => bytes switch
@@ -116,12 +136,14 @@ public partial class DiagnosticsBundleViewModel : ObservableObject
     private readonly DiagnosticsBundleBuilder _builder;
     private readonly LogService _log;
     private readonly IDiagnosticsPrompts _prompts;
+    private readonly IIssueReportService? _issueReporter;
 
-    public DiagnosticsBundleViewModel(DiagnosticsBundleBuilder builder, LogService log, IDiagnosticsPrompts prompts)
+    public DiagnosticsBundleViewModel(DiagnosticsBundleBuilder builder, LogService log, IDiagnosticsPrompts prompts, IIssueReportService? issueReporter = null)
     {
         _builder = builder;
         _log = log;
         _prompts = prompts;
+        _issueReporter = issueReporter;
         Rebuild();
     }
 
@@ -141,6 +163,23 @@ public partial class DiagnosticsBundleViewModel : ObservableObject
 
     [ObservableProperty]
     private string _statusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isIssueReportOpen;
+
+    [ObservableProperty]
+    private string _issueTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _issueDescription = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSubmittingIssue;
+
+    [ObservableProperty]
+    private bool _canOpenIssueInBrowser;
+
+    public bool CanReportIssue => _issueReporter is not null;
 
     partial void OnIncludeSettingsChanged(bool value) => Rebuild();
 
@@ -174,6 +213,61 @@ public partial class DiagnosticsBundleViewModel : ObservableObject
         {
             StatusText = AxePower.Core.Services.Outcomes.UserMessages.Failed("Save the bundle", ex).Text;
             _log.LogWarning("[Diagnostics] Saving a diagnostic bundle failed", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleIssueReport()
+    {
+        IsIssueReportOpen = !IsIssueReportOpen;
+        CanOpenIssueInBrowser = false;
+    }
+
+    [RelayCommand]
+    private async Task SubmitIssueAsync()
+    {
+        if (_issueReporter is null || IsSubmittingIssue) return;
+
+        IsSubmittingIssue = true;
+        try
+        {
+            var result = await _issueReporter.SubmitIssueAsync(IssueTitle, IssueDescription, Items.ToList());
+            StatusText = result.Message;
+            CanOpenIssueInBrowser = result.CanUseBrowserFallback;
+            if (result.Success)
+            {
+                IsIssueReportOpen = false;
+                IssueTitle = string.Empty;
+                IssueDescription = string.Empty;
+                if (!string.IsNullOrWhiteSpace(result.IssueUrl))
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(result.IssueUrl) { UseShellExecute = true });
+                    }
+                    catch (Exception) { /* Browser open is best-effort. */ }
+                }
+            }
+        }
+        finally
+        {
+            IsSubmittingIssue = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenIssueInBrowser()
+    {
+        if (_issueReporter is null) return;
+        string url = _issueReporter.BuildPrefilledGitHubIssueUrl(IssueTitle, IssueDescription, Items.ToList());
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            StatusText = "Opened pre-filled redacted GitHub issue in your browser.";
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusText = "Could not open the browser.";
         }
     }
 }

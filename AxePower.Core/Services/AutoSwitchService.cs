@@ -70,8 +70,19 @@ public class AutoSwitchService : IDisposable
             _logService.LogInfo("Startup: no mode applied (not agreed on the welcome screen).");
             return;
         }
-        _logService.LogInfo("Startup: applying Smart mode.");
-        _ = _powerPlanService.ApplyModeAsync(PowerMode.Smart);
+
+        if (settings.StartWithLastSelectedMode)
+        {
+            _logService.LogInfo($"Startup: restoring last selected mode ({settings.LastSelectedPowerMode}).");
+            _ = _powerPlanService.ApplyModeAsync(settings.LastSelectedPowerMode);
+        }
+        else
+        {
+            // Keep whichever power plan and OEM thermal mode the system is currently on;
+            // only ensure AxePower's plans exist once so first-run setup completes cleanly.
+            _logService.LogInfo("Startup: preserving current active power mode.");
+            _powerPlanService.InitializePlansOnce();
+        }
     }
 
     public void Stop()

@@ -289,10 +289,12 @@
                                     </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Width="52" Height="52" CornerRadius="26" Background="{DynamicResource CardBackgroundBrush}"
                                             BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,14,0">
-                                        <Image Source="{DynamicResource AppIconImage}" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <Image Source="{DynamicResource AppIconImage}" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="AxePower" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                        <TextBlock FontSize="17" FontWeight="Bold">
+                                            <Run Text="Axe" Foreground="{DynamicResource PrimaryTextBrush}"/><Run Text="Power" Foreground="#0095DA"/>
+                                        </TextBlock>
                                         <TextBlock Text="{Binding ReleaseVersionWithDate}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding CheckForUpdatesCommand}" Cursor="Hand"

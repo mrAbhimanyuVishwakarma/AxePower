@@ -330,6 +330,10 @@ button {
   color: var(--text-primary);
 }
 
+.brand-name-power {
+  color: var(--accent-cyan);
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -2856,6 +2860,7 @@ body { background: var(--body-gradient); }
 
 .site-header .header-container { height: 64px; }
 .site-header .brand-name { color: #20242a; }
+.site-header .brand-name-power { color: #0095da; }
 .site-header .nav-link { color: #4b4f56; }
 .site-header .nav-link:hover,
 .site-header .nav-link.active { color: #111318; }

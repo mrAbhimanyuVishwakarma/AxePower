@@ -64,12 +64,15 @@ public partial class AboutViewModel : ObservableObject
 
     // Update Properties
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private bool _isCheckingForUpdate;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private bool _isUpdateAvailable;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private string _latestVersionTag = string.Empty;
 
     [ObservableProperty]
@@ -91,9 +94,11 @@ public partial class AboutViewModel : ObservableObject
     private bool _isUpdateModalOpen;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private bool _isDownloadingUpdate;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private double _downloadProgress;
 
     [ObservableProperty]
@@ -126,6 +131,7 @@ public partial class AboutViewModel : ObservableObject
     private string _steamUpdateBannerMessage = "Your AxePower is already up to date - ";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompactUpdateActionText))]
     private bool _isUpdateDownloaded;
 
     [ObservableProperty]
@@ -302,6 +308,39 @@ public partial class AboutViewModel : ObservableObject
         {
             OpenUrl("https://github.com/mrAbhimanyuVishwakarma/AxePower_Download#readme");
         }
+    }
+
+    /// <summary>Compact version label for the sidebar update pill (e.g. "v2.1.7").</summary>
+    public string CompactVersionText => $"v{Version}";
+
+    /// <summary>Compact update status/action label for the sidebar update pill.</summary>
+    public string CompactUpdateActionText
+    {
+        get
+        {
+            if (IsCheckingForUpdate) return "Checking…";
+            if (IsDownloadingUpdate) return $"{(int)Math.Round(DownloadProgress)}%";
+            if (IsUpdateDownloaded) return "Restart & Install";
+            if (IsUpdateAvailable) return string.IsNullOrWhiteSpace(LatestVersionTag) ? "Update ready" : $"Update v{LatestVersionTag}";
+            return "Updates";
+        }
+    }
+
+    [RelayCommand]
+    private async Task QuickUpdateAction()
+    {
+        if (IsCheckingForUpdate || IsDownloadingUpdate) return;
+        if (IsUpdateDownloaded && !string.IsNullOrWhiteSpace(DownloadedInstallerPath) && File.Exists(DownloadedInstallerPath))
+        {
+            ApplyDownloadedUpdate();
+            return;
+        }
+        if (IsUpdateAvailable)
+        {
+            IsUpdateModalOpen = true;
+            return;
+        }
+        await CheckForUpdates();
     }
 
     [RelayCommand]

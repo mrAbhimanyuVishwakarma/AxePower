@@ -67,6 +67,7 @@ public partial class MainViewModel : ObservableObject
     public DebloatViewModel DebloatVm { get; }
     public SoftwareHubViewModel SoftwareHubVm { get; }
     public PhoneHubViewModel PhoneHubVm { get; }
+    public FriendsViewModel? FriendsVm { get; }
     public TerminalViewModel TerminalVm { get; }
     public ToolsViewModel? ToolsVm { get; }
 
@@ -118,6 +119,7 @@ public partial class MainViewModel : ObservableObject
     public Style? ToolsActiveStyle => GetStyleForView((object?)ToolsVm ?? new object());
     public Style? SoftwareHubActiveStyle => GetStyleForView(SoftwareHubVm);
     public Style? UpdatePcActiveStyle => GetStyleForView(SoftwareHubVm);
+    public Style? FriendsActiveStyle => FriendsVm != null ? GetStyleForView(FriendsVm) : GetStyleForView(new object());
     public Style? PhoneHubActiveStyle => GetConnectionStyle("ScreenMirror");
     public Style? SecondMonitorActiveStyle => GetConnectionStyle("SecondMonitor");
     public Style? LanDropActiveStyle => GetConnectionStyle("LanDrop");
@@ -144,6 +146,7 @@ public partial class MainViewModel : ObservableObject
     public bool ShowUtilitiesItems => IsUtilitiesExpanded || IsSidebarCollapsed;
 
     private bool? _windowWasNarrow;
+    private bool _wasOnFriendsView;
 
     /// <summary>
     /// Auto-collapse acts only when the window crosses the width line, so a click always wins
@@ -193,8 +196,10 @@ public partial class MainViewModel : ObservableObject
         ToolsViewModel? toolsVm = null,
         AccountViewModel? accountVm = null,
         RoutinesViewModel? routinesVm = null,
-        TrustViewModel? trustVm = null)
+        TrustViewModel? trustVm = null,
+        FriendsViewModel? friendsVm = null)
     {
+        FriendsVm = friendsVm;
         TrustVm = trustVm;
         ToolsVm = toolsVm;
         if (ToolsVm != null) ToolsVm.NavigateTo = target => Navigate(target);
@@ -289,6 +294,7 @@ public partial class MainViewModel : ObservableObject
                 AboutVm.DownloadUrl = result.DownloadUrl;
                 AboutVm.AssetName = result.AssetName;
                 AboutVm.ReleaseUrl = result.ReleaseUrl;
+                AboutVm.Manifest = result.Manifest;
 
                 bool downloaded = false;
                 if (settings.AutoDownloadUpdates && !string.IsNullOrWhiteSpace(result.DownloadUrl) &&
@@ -442,6 +448,17 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ToolsActiveStyle));
         OnPropertyChanged(nameof(SoftwareHubActiveStyle));
         OnPropertyChanged(nameof(UpdatePcActiveStyle));
+        bool isFriends = FriendsVm != null && value == FriendsVm;
+        if (isFriends && !_wasOnFriendsView)
+        {
+            IsSidebarCollapsed = true;
+        }
+        else if (!isFriends && _wasOnFriendsView)
+        {
+            IsSidebarCollapsed = (_windowWasNarrow == true) || _settingsService.GetSettings().SidebarCollapsed;
+        }
+        _wasOnFriendsView = isFriends;
+
         RefreshConnectionStyles();
         OnPropertyChanged(nameof(ShowBatteryPill));
     }
@@ -474,6 +491,10 @@ public partial class MainViewModel : ObservableObject
         {
             IsUtilitiesExpanded = true;
         }
+        else if (baseKey is "Friends" or "PhoneHub" or "PhoneControl" or "SecondMonitor" or "LanDrop" or "PhoneLink" or "AndroidControl")
+        {
+            IsConnectionExpanded = true;
+        }
 
         CurrentView = baseKey switch
         {
@@ -499,6 +520,7 @@ public partial class MainViewModel : ObservableObject
             "Routines"    => (object?)RoutinesVm ?? DashboardVm,
             "SoftwareHub" => SwitchSoftwareHubTab(arg1, arg2),
             "UpdatePc"    => SwitchSoftwareHubTab(arg1 ?? "Updaters", arg2),
+            "Friends"     => (object?)FriendsVm ?? DashboardVm,
             "PhoneControl"=> SwitchPhoneHubTab("ScreenMirror"),
             "PhoneHub"    => SwitchPhoneHubTab("ScreenMirror"),
             "SecondMonitor"=> SwitchPhoneHubTab("SecondMonitor"),
@@ -520,6 +542,7 @@ public partial class MainViewModel : ObservableObject
 
     private void RefreshConnectionStyles()
     {
+        OnPropertyChanged(nameof(FriendsActiveStyle));
         OnPropertyChanged(nameof(PhoneHubActiveStyle));
         OnPropertyChanged(nameof(SecondMonitorActiveStyle));
         OnPropertyChanged(nameof(LanDropActiveStyle));
@@ -869,23 +892,23 @@ public partial class MainViewModel : ObservableObject
             Id = "Gopher360",
             Title = "Controller Navigation",
             IconGlyph = "\uE7FC",
-            Subtitle = "Use Gamepad / Xbox Controller as Windows Mouse & Keyboard",
+            Subtitle = "Use Xbox or PlayStation Controller as Windows Mouse & Keyboard",
             Credit = "Powered by wishIwasabear (Gopher360)",
             CreditUrl = "https://github.com/wishIwasabear/Gopher360.git",
-            Overview = "Turns your Xbox 360, Xbox One, or standard XInput gamepad controller into a mouse and keyboard on Windows, allowing effortless couch and handheld control.",
+            Overview = "Turns your Xbox (XInput) or PlayStation (DualSense / DualShock 4) controller into a mouse and keyboard on Windows over USB or Bluetooth.",
             Steps = new System.Collections.Generic.List<string>
             {
-                "Connect your Xbox / XInput controller via Bluetooth or USB cable.",
-                "Turn ON the 'Controller Navigation' toggle switch on the Dashboard.",
+                "Connect your Xbox or PS5 DualSense / PS4 DualShock controller via Bluetooth or USB cable.",
+                "Turn ON the 'Gopher Controller' switch in Game Mode.",
                 "Left Thumbstick: Move the mouse cursor across your monitors.",
-                "A Button: Left Mouse Click. | X Button: Right Mouse Click.",
+                "A / Cross Button: Left Mouse Click. | X / Square Button: Right Mouse Click.",
                 "Right Thumbstick: Scroll Up / Down and Left / Right.",
-                "Y Button: Opens the Windows On-Screen Keyboard for text input.",
+                "Y / Triangle Button: Opens the Windows On-Screen Keyboard for text input.",
                 "D-Pad: Arrow keys for directional navigation."
             },
             Tips = new System.Collections.Generic.List<string>
             {
-                "Press 'Back + Start' buttons together on your controller anytime to toggle navigation ON or OFF.",
+                "Press 'Back + Start' (Xbox) or 'Share/Create + Options' (PlayStation) together anytime to pause or resume.",
                 "Works seamlessly across Windows desktop, browsers, media players, and games."
             },
             LaunchButtonText = "Toggle Controller Navigation"

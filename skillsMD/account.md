@@ -28,7 +28,7 @@ The build plan and its status per step are in [ACCOUNTS_PROFILE_PLAN.md](ACCOUNT
 | Profile page (was About) | [AboutView.xaml](../AxePower.App/Views/AboutView.xaml) + [AboutViewModel.cs](../AxePower.App/ViewModels/AboutViewModel.cs) (`Account` property) |
 | Sidebar item + dialog overlay | [MainWindow.xaml](../AxePower.App/MainWindow.xaml) (search "Profile (bottom of the list" / "Account dialog") |
 | Database | [supabase/migrations/](../supabase/migrations/) |
-| Edge Functions | [supabase/functions/delete-account](../supabase/functions/delete-account/index.ts), [supabase/functions/steam-login](../supabase/functions/steam-login/index.ts) |
+| Edge Functions | [supabase/functions/delete-account](../supabase/functions/delete-account/index.ts), [supabase/functions/steam-login](../supabase/functions/steam-login/index.ts), [supabase/functions/create-github-issue](../supabase/functions/create-github-issue/index.ts) |
 | Tests | [AxePower.Tests/Accounts/](../AxePower.Tests/Accounts/), database rules in [supabase/tests/](../supabase/tests/) |
 
 The class names `AboutView` / `AboutViewModel` were kept because the update, patch-notes, privacy and
@@ -129,7 +129,7 @@ It answers only yes or no.
 
 | Item | Value / where |
 |---|---|
-| Project | `kjnqsgdlcytpooueymdt` (`https://kjnqsgdlcytpooueymdt.supabase.co`) |
+| Project | `hdmyjmisnatrhbaemiwq` (`https://hdmyjmisnatrhbaemiwq.supabase.co`) |
 | Publishable key | in the code (`SupabaseProject.AxePower`). Public by design: it only reaches what RLS allows. **The secret key must never be in the repo or the apps.** |
 | Providers | Email (confirmation on), Google, Discord, GitHub (on since 2026-09-26). Steam is through the function. |
 | URL Configuration | Site URL `https://axepower.vercel.app`; Redirect URLs must include `http://127.0.0.1:53682/auth/callback` |
@@ -138,7 +138,7 @@ It answers only yes or no.
 
 ### Setting up a sign-in provider (owner)
 1. Create the provider's OAuth app with the callback
-   `https://kjnqsgdlcytpooueymdt.supabase.co/auth/v1/callback`.
+   `https://hdmyjmisnatrhbaemiwq.supabase.co/auth/v1/callback`.
 2. Paste its client ID and secret into **Supabase → Authentication → Sign In / Providers → <provider>**,
    turn it on, and save. Secrets go only there, never into chat or the repo.
 3. Check: `GET /auth/v1/settings` with the publishable key as `apikey` lists which providers are on.
@@ -153,7 +153,7 @@ It answers only yes or no.
 - **Functions:** `npx supabase functions deploy <name> --use-api` (no Docker needed). Add
   `--no-verify-jwt` for `steam-login`.
 - **The CLI** is logged in and linked on the owner's PC (`npx supabase login`, `npx supabase link
-  --project-ref kjnqsgdlcytpooueymdt`).
+  --project-ref hdmyjmisnatrhbaemiwq`).
 - **Tests:** `AxePower.Tests/Accounts` runs against a stub network (`SupabaseAccountApi`) and a fake
   API (`AccountService`, the view models). The real loopback is tested on its real port. None of it
   proves Supabase answers the same way: check live calls with the publishable key, and leave anything

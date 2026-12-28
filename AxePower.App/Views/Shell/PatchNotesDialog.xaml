@@ -25,6 +25,37 @@
                 <!-- Left: Scrollable Feed of Patch Note Posts -->
                 <ScrollViewer x:Name="PatchNotesScrollViewer" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="32,28,16,28">
                     <StackPanel>
+                        <!-- ═══ POST: V2.1.8 (DECEMBER 17, 2026) ═══ -->
+                        <StackPanel Margin="0,0,0,32">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Center">
+                                <TextBlock Text="UPDATE / PATCH NOTES" Foreground="#66C0F4" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="POSTED Thu, December 17, 2026" Foreground="#8F98A0" FontSize="11" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock Text="AxePower v2.1.8 — Corner Performance HUD, Music Hub Redesign, DualSense &amp; Brand Refresh" Foreground="#FFFFFF" FontSize="22" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <StackPanel Margin="12,0,0,0">
+                                <TextBlock Text="• Corner Performance HUD: Added WorkArea-safe placement across Top Left, Top Right, Bottom Left, and Bottom Right via a corner dropdown (Ctrl+Shift+O), plus non-focus-stealing topmost overlay ordering." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="• Music Hub &amp; Cover Art: Redesigned the right queue panel with Up Next, Local Songs (sort by Name, Artist, or File Type), and Last Played tabs; enforced strict single-track playback when Auto-play is off; upgraded to uncropped max-resolution artwork in Hero and Ambient modes." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="• DualSense &amp; Controller Navigation: Added USB &amp; Bluetooth Sony DualSense / DualShock 4 Gopher mouse emulation, fixed Bluetooth adaptive trigger &amp; haptic packets and short.MinValue axis clamping, and auto-hide DualSense sections unless a DualSense controller is connected." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="• Diagnostics, Battery &amp; Brand Refresh: Updated app icons, sidebar/About wordmark, and website favicons; added Diagnostics GitHub issue reporting, sidebar quick-update status pill, and Lenovo Conservation/Rapid Charge ACPI state reads." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Height="1" Background="#2A3848" Margin="0,0,0,32"/>
+
+                        <!-- ═══ POST: V2.1.7 (DECEMBER 10, 2026) ═══ -->
+                        <StackPanel Margin="0,0,0,32">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Center">
+                                <TextBlock Text="UPDATE / PATCH NOTES" Foreground="#66C0F4" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="POSTED Thu, December 10, 2026" Foreground="#8F98A0" FontSize="11" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock Text="AxePower v2.1.7 — Friends, OEM Thermal Mode Sync &amp; Tray Polish" Foreground="#FFFFFF" FontSize="22" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <StackPanel Margin="12,0,0,0">
+                                <TextBlock Text="• Friends (Connection): New Discord/Fluxer-style workspace above Phone Control with Squads, invite links, text &amp; voice channels, Direct Messages, live multi-monitor screen sharing (up to 4K 120fps), and automatic left-sidebar collapse." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="• OEM Thermal Mode Sync: Eco, Smart, Beast, and Game Mode now synchronize with Lenovo Vantage (LOQ/Legion Quiet, Balance, Performance, and optional Custom), ASUS Armoury/G-Helper, Dell/Alienware AWCC, and Windows Power Mode overlays." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="• Settings &amp; Tray: Added an optional Custom thermal mode toggle for Game Mode with a gear shortcut to Lenovo Vantage / OEM thermal settings, and updated tray Game Mode click to open the Game Mode page." Foreground="#C6D4DF" FontSize="12.5" LineHeight="19" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Height="1" Background="#2A3848" Margin="0,0,0,32"/>
+
                         <StackPanel Margin="0,0,0,32">
                             <TextBlock Text="UPDATE / PATCH NOTES" Foreground="#66C0F4" FontSize="11" FontWeight="Bold" Margin="0,0,0,6"/>
                             <TextBlock Text="AxePower v2.1.5 — Windows Update &amp; Gaming Tools" Foreground="#FFFFFF" FontSize="22" TextWrapping="Wrap" Margin="0,0,0,14"/>
@@ -1571,7 +1602,7 @@
 
                     <!-- App Icon Badge -->
                     <Border Width="36" Height="36" CornerRadius="4" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,8,0,0">
-                        <Image Source="{DynamicResource AppIconImage}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image Source="{DynamicResource AppIconImage}" Width="26" Height="26" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                 </StackPanel>
             </Grid>

@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Media;
 using AxePower.Core.Models.Music;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AxePower.App.ViewModels.Music;
 
-/// <summary>One row of the queue drawer.</summary>
+/// <summary>One row of the Up Next queue drawer.</summary>
 public partial class QueueEntryViewModel : ObservableObject
 {
     public QueueEntryViewModel(QueueItem item, int index)
@@ -43,6 +44,12 @@ public partial class QueueEntryViewModel : ObservableObject
         : Item.Track.ResolvedStream is { } stream
             ? $"{stream.Source.Provider}{(stream.BitrateKbps is > 0 ? $" · {stream.BitrateKbps} kbps" : string.Empty)}"
             : Item.Track.Source?.Provider;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCover))]
+    private ImageSource? _coverImage;
+
+    public bool HasCover => CoverImage != null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccessibleName))]

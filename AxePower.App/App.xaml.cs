@@ -293,6 +293,9 @@ public partial class App : Application
         services.AddSingleton<ElevationService>();
         services.AddSingleton<HardwareMonitorService>();
         services.AddSingleton<BatteryService>();
+        services.AddSingleton<IOemThermalModeController, OemThermalModeService>();
+        services.AddSingleton<AxePower.Core.Services.Support.IIssueReportService, AxePower.Core.Services.Support.IssueReportService>();
+        services.AddSingleton<AxePower.Core.Services.Friends.FriendsService>();
         services.AddSingleton<PowerPlanService>();
         services.AddSingleton(sp => new NotificationService(sp.GetRequiredService<SettingsService>()));
         services.AddSingleton<IAlertSoundService, WindowsAlertSoundService>();
@@ -425,6 +428,8 @@ public partial class App : Application
         services.AddSingleton<RecentSearchesService>();
         services.AddSingleton<PlayerIntegrationHost>();
         services.AddSingleton<CloudBridgeService>();
+        services.AddSingleton<DualSenseService>();
+        services.AddSingleton<PerformanceHudService>();
 
         // AxePower Music — App
         services.AddSingleton<MusicDispatcher>();
@@ -481,6 +486,7 @@ public partial class App : Application
         services.AddTransient<ToolsViewModel>();
         services.AddTransient<RoutinesViewModel>();
         services.AddTransient<PhoneHubViewModel>();
+        services.AddTransient<FriendsViewModel>();
         services.AddTransient<LanDropViewModel>();
         services.AddTransient<TerminalViewModel>();
 
@@ -731,6 +737,7 @@ public partial class App : Application
             Services.GetRequiredService<DiscoveryService>().Start();
             Services.GetRequiredService<MusicRemote>().Start();
             Services.GetRequiredService<AmbientWindowService>().Start();
+            Services.GetRequiredService<PerformanceHudService>().Initialize();
             _ = Services.GetRequiredService<IEchoMusicService>().InitializeAsync();
         }
         catch (Exception ex)

@@ -15,7 +15,10 @@ public sealed class UpdateSecurityOptions
         "github-releases.githubusercontent.com",
         // Where GitHub now redirects release downloads (seen 2026-10-08: without it every update
         // was refused). The file is still checked against the signed manifest's size and SHA-256.
-        "release-assets.githubusercontent.com"
+        "release-assets.githubusercontent.com",
+        // Release mirror fallback hosts (manifests downloaded from mirrors are still ECDSA-verified).
+        "axepower.vercel.app",
+        "raw.githubusercontent.com"
     };
 
     /// <summary>
